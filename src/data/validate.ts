@@ -1,0 +1,254 @@
+import { PALETTE, type PaletteKey } from '../art/palette';
+import { Biome } from '../world/biomes';
+import {
+  ARMOR_SLOTS,
+  ITEM_KINDS,
+  ITEM_SHAPES,
+  MATERIALS,
+  MOB_AI,
+  MOB_SHAPES,
+  MOB_WEAPONS,
+  PROJECTILE_KINDS,
+  RARITIES,
+  WEAPON_TYPES,
+  type ArmorStats,
+  type BiomeName,
+  type GameData,
+  type ItemDef,
+  type LootTable,
+  type MobDef,
+  type WeaponStats,
+} from './types';
+
+// Проверка JSON-данных при загрузке. Ошибка содержит путь до плохого поля.
+
+type Obj = Record<string, unknown>;
+
+function fail(path: string, msg: string): never {
+  throw new Error(`data ${path}: ${msg}`);
+}
+
+function obj(v: unknown, path: string): Obj {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(path, 'ожидается объект');
+  return v as Obj;
+}
+
+function arr(v: unknown, path: string): unknown[] {
+  if (!Array.isArray(v)) fail(path, 'ожидается массив');
+  return v;
+}
+
+function str(v: unknown, path: string): string {
+  if (typeof v !== 'string' || v.length === 0) fail(path, 'ожидается непустая строка');
+  return v;
+}
+
+function num(v: unknown, path: string, min = -Infinity, max = Infinity): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'ожидается число');
+  if (v < min || v > max) fail(path, `число вне диапазона [${min}, ${max}]`);
+  return v;
+}
+
+function int(v: unknown, path: string, min = -Infinity, max = Infinity): number {
+  const n = num(v, path, min, max);
+  if (!Number.isInteger(n)) fail(path, 'ожидается целое');
+  return n;
+}
+
+function bool(v: unknown, path: string): boolean {
+  if (typeof v !== 'boolean') fail(path, 'ожидается true/false');
+  return v;
+}
+
+function oneOf<T extends string>(v: unknown, list: readonly T[], path: string): T {
+  if (typeof v !== 'string' || !(list as readonly string[]).includes(v))
+    fail(path, `ожидается одно из: ${list.join(', ')}`);
+  return v as T;
+}
+
+function color(v: unknown, path: string): PaletteKey {
+  if (typeof v !== 'string' || !(v in PALETTE)) fail(path, `нет цвета «${String(v)}» в палитре`);
+  return v as PaletteKey;
+}
+
+function range(v: unknown, path: string, min = 0): [number, number] {
+  const a = arr(v, path);
+  if (a.length !== 2) fail(path, 'ожидается [мин, макс]');
+  const lo = int(a[0], `${path}[0]`, min);
+  const hi = int(a[1], `${path}[1]`, lo);
+  return [lo, hi];
+}
+
+function version(root: Obj, path: string): void {
+  int(root.version, `${path}.version`, 1);
+}
+
+const BIOME_NAMES = Object.keys(Biome) as BiomeName[];
+
+function parseWeapon(v: unknown, p: string): WeaponStats {
+  const o = obj(v, p);
+  const w: WeaponStats = {
+    type: oneOf(o.type, WEAPON_TYPES, `${p}.type`),
+    damage: num(o.damage, `${p}.damage`, 1),
+    range: num(o.range, `${p}.range`, 4),
+    cooldown: num(o.cooldown, `${p}.cooldown`, 0.05),
+    arc: num(o.arc, `${p}.arc`, 0, 360),
+  };
+  if (o.projectile !== undefined) w.projectile = oneOf(o.projectile, PROJECTILE_KINDS, `${p}.projectile`);
+  if (o.projectileSpeed !== undefined) w.projectileSpeed = num(o.projectileSpeed, `${p}.projectileSpeed`, 10);
+  if (o.ammo !== undefined) w.ammo = str(o.ammo, `${p}.ammo`);
+  if (w.type !== 'melee' && (!w.projectile || !w.projectileSpeed))
+    fail(p, 'у дальнего оружия нужны projectile и projectileSpeed');
+  if (w.type === 'melee' && w.arc <= 0) fail(`${p}.arc`, 'у оружия ближнего боя нужен сектор');
+  return w;
+}
+
+function parseArmor(v: unknown, p: string): ArmorStats {
+  const o = obj(v, p);
+  return {
+    slot: oneOf(o.slot, ARMOR_SLOTS, `${p}.slot`),
+    material: oneOf(o.material, MATERIALS, `${p}.material`),
+    defense: int(o.defense, `${p}.defense`, 0),
+  };
+}
+
+export function parseItems(raw: unknown): Map<string, ItemDef> {
+  const root = obj(raw, 'items');
+  version(root, 'items');
+  const out = new Map<string, ItemDef>();
+  arr(root.items, 'items.items').forEach((v, i) => {
+    const o = obj(v, `items[${i}]`);
+    const id = str(o.id, `items[${i}].id`);
+    const p = `items.${id}`;
+    if (out.has(id)) fail(p, 'повтор id');
+    const icon = obj(o.icon, `${p}.icon`);
+    const colors = arr(icon.colors, `${p}.icon.colors`);
+    if (colors.length !== 3) fail(`${p}.icon.colors`, 'нужно 3 цвета');
+    const kind = oneOf(o.kind, ITEM_KINDS, `${p}.kind`);
+    const item: ItemDef = {
+      id,
+      kind,
+      rarity: oneOf(o.rarity, RARITIES, `${p}.rarity`),
+      value: int(o.value, `${p}.value`, 0),
+      stack: o.stack === undefined ? 1 : int(o.stack, `${p}.stack`, 1, 999),
+      icon: {
+        shape: oneOf(icon.shape, ITEM_SHAPES, `${p}.icon.shape`),
+        colors: [
+          color(colors[0], `${p}.icon.colors[0]`),
+          color(colors[1], `${p}.icon.colors[1]`),
+          color(colors[2], `${p}.icon.colors[2]`),
+        ],
+      },
+    };
+    if (kind === 'weapon') item.weapon = parseWeapon(o.weapon, `${p}.weapon`);
+    if (kind === 'armor') item.armor = parseArmor(o.armor, `${p}.armor`);
+    if (kind === 'consumable') item.use = { heal: int(obj(o.use, `${p}.use`).heal, `${p}.use.heal`, 0) };
+    if ((kind === 'weapon' || kind === 'armor') && item.stack !== 1)
+      fail(`${p}.stack`, 'снаряжение не стакается');
+    out.set(id, item);
+  });
+  // Боеприпасы должны существовать
+  for (const it of out.values())
+    if (it.weapon?.ammo && !out.has(it.weapon.ammo))
+      fail(`items.${it.id}.weapon.ammo`, `нет предмета ${it.weapon.ammo}`);
+  return out;
+}
+
+export function parseMobs(raw: unknown): Map<string, MobDef> {
+  const root = obj(raw, 'mobs');
+  version(root, 'mobs');
+  const out = new Map<string, MobDef>();
+  arr(root.mobs, 'mobs.mobs').forEach((v, i) => {
+    const o = obj(v, `mobs[${i}]`);
+    const id = str(o.id, `mobs[${i}].id`);
+    const p = `mobs.${id}`;
+    if (out.has(id)) fail(p, 'повтор id');
+    const sp = obj(o.sprite, `${p}.sprite`);
+    const c = obj(sp.colors, `${p}.sprite.colors`);
+    const main = color(c.main, `${p}.sprite.colors.main`);
+    const shade = color(c.shade, `${p}.sprite.colors.shade`);
+    const size = int(sp.size, `${p}.sprite.size`);
+    if (size !== 16 && size !== 24) fail(`${p}.sprite.size`, 'размер 16 или 24');
+    const ai = oneOf(o.ai, MOB_AI, `${p}.ai`);
+    const mob: MobDef = {
+      id,
+      hp: int(o.hp, `${p}.hp`, 1),
+      damage: int(o.damage, `${p}.damage`, 1),
+      armor: int(o.armor, `${p}.armor`, 0),
+      speed: num(o.speed, `${p}.speed`, 1, 300),
+      xp: int(o.xp, `${p}.xp`, 0),
+      ai,
+      aggro: num(o.aggro, `${p}.aggro`, 8),
+      reach: num(o.reach, `${p}.reach`, 4),
+      keepAway: o.keepAway === undefined ? 0 : num(o.keepAway, `${p}.keepAway`, 0),
+      cooldown: num(o.cooldown, `${p}.cooldown`, 0.1),
+      windup: num(o.windup, `${p}.windup`, 0),
+      flee: num(o.flee, `${p}.flee`, 0, 0.9),
+      pack: range(o.pack, `${p}.pack`, 1),
+      packAlert: bool(o.packAlert, `${p}.packAlert`),
+      biomes: arr(o.biomes, `${p}.biomes`).map((b, j) => oneOf(b, BIOME_NAMES, `${p}.biomes[${j}]`)),
+      weight: num(o.weight, `${p}.weight`, 0),
+      loot: str(o.loot, `${p}.loot`),
+      sprite: {
+        shape: oneOf(sp.shape, MOB_SHAPES, `${p}.sprite.shape`),
+        size,
+        weapon: oneOf(sp.weapon, MOB_WEAPONS, `${p}.sprite.weapon`),
+        colors: {
+          main,
+          shade,
+          accent: color(c.accent, `${p}.sprite.colors.accent`),
+          eye: color(c.eye, `${p}.sprite.colors.eye`),
+          cloth: c.cloth === undefined ? main : color(c.cloth, `${p}.sprite.colors.cloth`),
+          clothShade:
+            c.clothShade === undefined ? shade : color(c.clothShade, `${p}.sprite.colors.clothShade`),
+        },
+      },
+    };
+    if (o.projectile !== undefined) {
+      const pr = obj(o.projectile, `${p}.projectile`);
+      mob.projectile = {
+        kind: oneOf(pr.kind, PROJECTILE_KINDS, `${p}.projectile.kind`),
+        speed: num(pr.speed, `${p}.projectile.speed`, 10),
+      };
+    }
+    if (ai === 'ranged' && !mob.projectile) fail(p, 'стрелку нужен projectile');
+    if (mob.keepAway >= mob.reach && ai === 'ranged') fail(`${p}.keepAway`, 'должен быть меньше reach');
+    out.set(id, mob);
+  });
+  return out;
+}
+
+export function parseLoot(raw: unknown): Map<string, LootTable> {
+  const root = obj(raw, 'loot');
+  version(root, 'loot');
+  const tables = obj(root.tables, 'loot.tables');
+  const out = new Map<string, LootTable>();
+  for (const [id, v] of Object.entries(tables)) {
+    const p = `loot.${id}`;
+    const o = obj(v, p);
+    out.set(id, {
+      gold: range(o.gold, `${p}.gold`),
+      drops: arr(o.drops, `${p}.drops`).map((d, i) => {
+        const q = obj(d, `${p}.drops[${i}]`);
+        return {
+          item: str(q.item, `${p}.drops[${i}].item`),
+          chance: num(q.chance, `${p}.drops[${i}].chance`, 0, 1),
+          count: range(q.count, `${p}.drops[${i}].count`, 1),
+        };
+      }),
+    });
+  }
+  return out;
+}
+
+/** Полная проверка с перекрёстными ссылками (лут → предметы, мобы → лут). */
+export function parseGameData(items: unknown, mobs: unknown, loot: unknown): GameData {
+  const data: GameData = { items: parseItems(items), mobs: parseMobs(mobs), loot: parseLoot(loot) };
+  for (const [id, t] of data.loot)
+    t.drops.forEach((d, i) => {
+      if (!data.items.has(d.item)) fail(`loot.${id}.drops[${i}].item`, `нет предмета ${d.item}`);
+    });
+  for (const m of data.mobs.values())
+    if (!data.loot.has(m.loot)) fail(`mobs.${m.id}.loot`, `нет таблицы ${m.loot}`);
+  return data;
+}

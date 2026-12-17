@@ -54,6 +54,20 @@ export class ChunkStore {
     return o === NO_OBJECT ? -1 : o - 1;
   }
 
+  /** Биом в тайле; вне мира — глубокая вода (0). */
+  biomeAt(tx: number, ty: number): number {
+    if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return 0;
+    const c = this.get(tileToChunk(tx), tileToChunk(ty));
+    return c.biome[(ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK)] as number;
+  }
+
+  /** Летит ли снаряд через тайл: над водой да, сквозь деревья и камни нет. */
+  blocksShot(tx: number, ty: number): boolean {
+    if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return true;
+    const o = this.objectAt(tx, ty);
+    return o >= 0 && isBlockingTile(o);
+  }
+
   isBlocked(tx: number, ty: number): boolean {
     if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return true;
     if (isBlockingTile(this.groundAt(tx, ty))) return true;

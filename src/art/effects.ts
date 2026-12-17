@@ -32,3 +32,74 @@ export function drawDust(frame: number): PixelCanvas {
   if (frame === 2) p.circle(3.5, 3.5, 1.5, null);
   return p;
 }
+
+/** Облачко исчезновения моба, 4 кадра (без крови). */
+export function drawPuff(frame: number): PixelCanvas {
+  const p = new PixelCanvas(16, 16);
+  const r = [3, 5, 6, 6.5][frame] ?? 5;
+  p.circle(8, 9, r, 'puff');
+  p.circle(5, 7, r * 0.6, 'puff');
+  p.circle(11, 7, r * 0.55, 'puff');
+  if (frame >= 2) p.circle(8, 9, r - (frame === 2 ? 3 : 1.5), null);
+  if (frame < 2) p.outline('dust');
+  return p;
+}
+
+/** Стрела, смотрит вправо. */
+export function drawArrow(): PixelCanvas {
+  const p = new PixelCanvas(9, 3);
+  p.rect(1, 1, 6, 1, 'bark');
+  p.set(7, 1, 'metal');
+  p.set(8, 1, 'metalDark');
+  p.set(7, 0, 'metalDark');
+  p.set(7, 2, 'metalDark');
+  p.set(0, 0, 'white');
+  p.set(0, 2, 'white');
+  return p;
+}
+
+/** Огненный шар, 2 кадра. */
+export function drawFireball(frame: number): PixelCanvas {
+  const p = new PixelCanvas(8, 8);
+  p.circle(3.5, 3.5, frame ? 3 : 2.6, 'fire');
+  p.circle(3.5, 3.5, frame ? 1.6 : 1.9, 'fireLight');
+  p.set(frame ? 1 : 6, frame ? 2 : 5, 'ember');
+  return p;
+}
+
+/** Ядовитый плевок. */
+export function drawSpit(): PixelCanvas {
+  const p = new PixelCanvas(6, 6);
+  p.circle(2.5, 2.5, 2, 'toad');
+  p.set(2, 2, 'slimeLight');
+  p.outline('toadDark');
+  return p;
+}
+
+/** Костёр, 3 кадра пламени. */
+export function drawCampfire(frame: number): PixelCanvas {
+  const p = new PixelCanvas(16, 16);
+  // Камни по кругу
+  for (const [x, y] of [
+    [2, 12],
+    [4, 14],
+    [8, 15],
+    [12, 14],
+    [13, 12],
+    [3, 10],
+    [12, 10],
+  ] as const)
+    p.rect(x, y - 1, 2, 2, 'stone');
+  p.line(4, 13, 11, 10, 'bark');
+  p.line(4, 10, 11, 13, 'barkDark');
+  // Пламя
+  const sway = [0, 1, -1][frame] ?? 0;
+  p.ellipse(8, 9, 3, 3.5, 'fire');
+  p.ellipse(8 + sway, 6, 2, 3, 'fire');
+  p.set(8 - sway, 2, 'fire');
+  p.ellipse(8, 9, 1.5, 2, 'fireLight');
+  p.set(8 + sway, 6, 'fireLight');
+  p.set(6 - sway, 4, 'ember');
+  p.outline();
+  return p;
+}

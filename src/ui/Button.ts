@@ -1,0 +1,70 @@
+import Phaser from 'phaser';
+import { css, PALETTE } from '../art/palette';
+import { UI_FONT } from './font';
+
+/** Минимальная высота кнопки в CSS-пикселях (требование площадок: 44). */
+export const MIN_BUTTON_CSS = 48;
+
+/** Кнопка интерфейса в реальных пикселях: прямоугольник и подпись. */
+export class Button {
+  private gfx: Phaser.GameObjects.Graphics;
+  private label: Phaser.GameObjects.Text;
+  private rect = new Phaser.Geom.Rectangle();
+  private pressed = false;
+  enabled = true;
+
+  constructor(
+    scene: Phaser.Scene,
+    text: string,
+    private primary = false,
+  ) {
+    this.gfx = scene.add.graphics().setDepth(41);
+    this.label = scene.add
+      .text(0, 0, text, { fontFamily: UI_FONT, color: css('uiText'), align: 'center' })
+      .setOrigin(0.5)
+      .setDepth(42);
+  }
+
+  /** Центр и размер в реальных пикселях; u — CSS-пиксель. */
+  layout(cx: number, cy: number, w: number, u: number): void {
+    const h = MIN_BUTTON_CSS * u;
+    this.rect.setTo(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h));
+    this.label.setFontSize(Math.round(16 * u)).setPosition(Math.round(cx), Math.round(cy));
+    this.label.setWordWrapWidth(w - 16 * u, true);
+    this.draw(u);
+  }
+
+  private draw(u = 1): void {
+    const g = this.gfx;
+    const r = this.rect;
+    g.clear();
+    const fill = this.pressed ? PALETTE.uiPanelLight : this.primary ? PALETTE.uiPanelLight : PALETTE.uiPanel;
+    g.fillStyle(fill, this.enabled ? 0.95 : 0.5).fillRect(r.x, r.y, r.width, r.height);
+    g.lineStyle(
+      Math.max(2, Math.round(2 * u)),
+      this.primary ? PALETTE.uiAccent : PALETTE.uiBorder,
+      this.enabled ? 1 : 0.4,
+    );
+    g.strokeRect(r.x, r.y, r.width, r.height);
+    this.label.setAlpha(this.enabled ? 1 : 0.5);
+  }
+
+  contains(x: number, y: number): boolean {
+    return this.enabled && this.rect.contains(x, y);
+  }
+
+  setPressed(v: boolean): void {
+    this.pressed = v;
+    this.draw();
+  }
+
+  setEnabled(v: boolean): void {
+    this.enabled = v;
+    this.draw();
+  }
+
+  setVisible(v: boolean): void {
+    this.gfx.setVisible(v);
+    this.label.setVisible(v);
+  }
+}

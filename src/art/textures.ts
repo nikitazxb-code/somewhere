@@ -1,5 +1,17 @@
 import Phaser from 'phaser';
-import { drawDust, drawShadow, drawSlash } from './effects';
+import { GAME_DATA } from '../data/gameData';
+import {
+  drawArrow,
+  drawCampfire,
+  drawDust,
+  drawFireball,
+  drawPuff,
+  drawShadow,
+  drawSlash,
+  drawSpit,
+} from './effects';
+import { drawCoin, drawItemIcon } from './items';
+import { drawMob, MOB_FRAMES } from './mobs';
 import { drawHero, HERO_FRAMES, HERO_SIZE, type HeroDir } from './hero';
 import { drawIcon, ICON_NAMES } from './icons';
 import type { PixelCanvas } from './PixelCanvas';
@@ -12,7 +24,19 @@ export const TEX = {
   slash: 'slash',
   dust: 'dust',
   icons: 'icons',
+  items: 'items',
+  coin: 'coin',
+  arrow: 'arrow',
+  fireball: 'fireball',
+  spit: 'spit',
+  campfire: 'campfire',
+  puff: 'puff',
 } as const;
+
+/** Текстура моба по id. */
+export function mobTex(id: string): string {
+  return `mob-${id}`;
+}
 
 export type HeroFacing = 'down' | 'up' | 'left' | 'right';
 export const HERO_FACINGS: readonly HeroFacing[] = ['down', 'up', 'left', 'right'];
@@ -59,6 +83,26 @@ export function generateTextures(scene: Phaser.Scene): void {
   addStrip(scene, TEX.dust, [0, 1, 2].map(drawDust));
   addStrip(scene, TEX.icons, ICON_NAMES.map(drawIcon), [...ICON_NAMES]);
 
+  const items = [...GAME_DATA.items.values()];
+  addStrip(
+    scene,
+    TEX.items,
+    items.map((it) => drawItemIcon(it.icon.shape, it.icon.colors)),
+    items.map((it) => it.id),
+  );
+  addStrip(scene, TEX.coin, [drawCoin()]);
+  for (const m of GAME_DATA.mobs.values())
+    addStrip(
+      scene,
+      mobTex(m.id),
+      Array.from({ length: MOB_FRAMES }, (_, i) => drawMob(m.sprite, i)),
+    );
+  addStrip(scene, TEX.arrow, [drawArrow()]);
+  addStrip(scene, TEX.fireball, [0, 1].map(drawFireball));
+  addStrip(scene, TEX.spit, [drawSpit()]);
+  addStrip(scene, TEX.campfire, [0, 1, 2].map(drawCampfire));
+  addStrip(scene, TEX.puff, [0, 1, 2, 3].map(drawPuff));
+
   // Проверка размеров, чтобы не разъехалась сетка
   if (HERO_SIZE !== TILE) throw new Error('Размер героя должен совпадать с тайлом');
 }
@@ -91,4 +135,19 @@ export function createAnimations(scene: Phaser.Scene): void {
       hideOnComplete: true,
     });
   }
+  const loop = (key: string, tex: string, frames: number[], frameRate: number, repeat = -1) => {
+    if (scene.anims.exists(key)) return;
+    scene.anims.create({ key, frames: frames.map((frame) => ({ key: tex, frame })), frameRate, repeat });
+  };
+  for (const m of GAME_DATA.mobs.values())
+    loop(`${mobTex(m.id)}-walk`, mobTex(m.id), [0, 1], m.sprite.shape === 'bat' ? 10 : 6);
+  loop('fireball', TEX.fireball, [0, 1], 10);
+  loop('campfire', TEX.campfire, [0, 1, 2], 7);
+  if (!scene.anims.exists('puff'))
+    scene.anims.create({
+      key: 'puff',
+      frames: [0, 1, 2, 3].map((frame) => ({ key: TEX.puff, frame })),
+      frameRate: 14,
+      hideOnComplete: true,
+    });
 }

@@ -27,6 +27,43 @@ export class PixelCanvas {
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.set(i, j, c);
   }
 
+  /** Линия Брезенхэма. */
+  line(ax: number, ay: number, bx: number, by: number, c: PaletteKey): void {
+    // Целые координаты: с дробными алгоритм не дойдёт до конца
+    let x0 = Math.round(ax);
+    let y0 = Math.round(ay);
+    const x1 = Math.round(bx);
+    const y1 = Math.round(by);
+    const dx = Math.abs(x1 - x0);
+    const dy = -Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1;
+    const sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      this.set(x0, y0, c);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) {
+        err += dy;
+        x0 += sx;
+      }
+      if (e2 <= dx) {
+        err += dx;
+        y0 += sy;
+      }
+    }
+  }
+
+  /** Заполненный эллипс. */
+  ellipse(cx: number, cy: number, rx: number, ry: number, c: PaletteKey | null): void {
+    for (let j = Math.floor(cy - ry); j <= Math.ceil(cy + ry); j++)
+      for (let i = Math.floor(cx - rx); i <= Math.ceil(cx + rx); i++) {
+        const dx = (i - cx) / rx;
+        const dy = (j - cy) / ry;
+        if (dx * dx + dy * dy <= 1.05) this.set(i, j, c);
+      }
+  }
+
   /** Заполненный круг (дискретный, без сглаживания). */
   circle(cx: number, cy: number, r: number, c: PaletteKey | null): void {
     for (let j = Math.floor(cy - r); j <= Math.ceil(cy + r); j++)

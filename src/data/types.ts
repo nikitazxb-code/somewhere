@@ -1,0 +1,153 @@
+import type { PaletteKey } from '../art/palette';
+import type { Biome } from '../world/biomes';
+
+// Типы игровых данных из data/*.json. Проверяются при загрузке (validate.ts).
+
+export const RARITIES = ['common', 'uncommon', 'rare', 'legendary'] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+export const ITEM_KINDS = ['weapon', 'armor', 'consumable', 'resource'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+export const ITEM_SHAPES = [
+  'dagger',
+  'sword',
+  'axe',
+  'spear',
+  'mace',
+  'bow',
+  'crossbow',
+  'staff',
+  'helmet',
+  'chest',
+  'boots',
+  'shield',
+  'potion',
+  'bread',
+  'meat',
+  'arrows',
+  'key',
+  'log',
+  'lump',
+  'hide',
+  'herb',
+  'bone',
+] as const;
+export type ItemShape = (typeof ITEM_SHAPES)[number];
+
+export const WEAPON_TYPES = ['melee', 'ranged', 'magic'] as const;
+export type WeaponType = (typeof WEAPON_TYPES)[number];
+
+export const PROJECTILE_KINDS = ['arrow', 'fireball', 'spit'] as const;
+export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
+
+export const ARMOR_SLOTS = ['head', 'chest', 'feet', 'shield'] as const;
+export type ArmorSlot = (typeof ARMOR_SLOTS)[number];
+
+export const MATERIALS = ['cloth', 'leather', 'iron', 'steel'] as const;
+export type Material = (typeof MATERIALS)[number];
+
+export interface WeaponStats {
+  type: WeaponType;
+  damage: number;
+  /** Дальность: досягаемость удара или дальность полёта снаряда (пиксели мира). */
+  range: number;
+  /** Пауза между ударами, с. */
+  cooldown: number;
+  /** Ширина сектора удара в градусах (ближний бой). */
+  arc: number;
+  projectile?: ProjectileKind;
+  projectileSpeed?: number;
+  /** Расходуемые боеприпасы (id предмета). */
+  ammo?: string;
+}
+
+export interface ArmorStats {
+  slot: ArmorSlot;
+  material: Material;
+  defense: number;
+}
+
+export interface ItemDef {
+  id: string;
+  kind: ItemKind;
+  rarity: Rarity;
+  value: number;
+  stack: number;
+  icon: { shape: ItemShape; colors: [PaletteKey, PaletteKey, PaletteKey] };
+  weapon?: WeaponStats;
+  armor?: ArmorStats;
+  use?: { heal: number };
+}
+
+export const MOB_SHAPES = ['beast', 'humanoid', 'spider', 'blob', 'toad', 'bat'] as const;
+export type MobShape = (typeof MOB_SHAPES)[number];
+
+export const MOB_WEAPONS = ['none', 'sword', 'club', 'axe', 'bow', 'staff'] as const;
+export type MobWeapon = (typeof MOB_WEAPONS)[number];
+
+export const MOB_AI = ['melee', 'ranged'] as const;
+export type MobAi = (typeof MOB_AI)[number];
+
+export type BiomeName = keyof typeof Biome;
+
+export interface MobSprite {
+  shape: MobShape;
+  size: 16 | 24;
+  weapon: MobWeapon;
+  colors: {
+    main: PaletteKey;
+    shade: PaletteKey;
+    accent: PaletteKey;
+    eye: PaletteKey;
+    cloth: PaletteKey;
+    clothShade: PaletteKey;
+  };
+}
+
+export interface MobDef {
+  id: string;
+  hp: number;
+  damage: number;
+  armor: number;
+  /** Скорость, пикселей мира в секунду. */
+  speed: number;
+  xp: number;
+  ai: MobAi;
+  /** Радиус, на котором моб замечает героя. */
+  aggro: number;
+  /** Дистанция атаки (у стрелков дальность выстрела). */
+  reach: number;
+  /** Стрелок держится не ближе этой дистанции. */
+  keepAway: number;
+  cooldown: number;
+  /** Замах перед ударом (телеграф), с. */
+  windup: number;
+  /** Доля здоровья, при которой моб отступает (0 — никогда). */
+  flee: number;
+  projectile?: { kind: ProjectileKind; speed: number };
+  pack: [number, number];
+  /** Нападение одного поднимает всю стаю. */
+  packAlert: boolean;
+  biomes: BiomeName[];
+  weight: number;
+  loot: string;
+  sprite: MobSprite;
+}
+
+export interface LootDrop {
+  item: string;
+  chance: number;
+  count: [number, number];
+}
+
+export interface LootTable {
+  gold: [number, number];
+  drops: LootDrop[];
+}
+
+export interface GameData {
+  items: Map<string, ItemDef>;
+  mobs: Map<string, MobDef>;
+  loot: Map<string, LootTable>;
+}
