@@ -19,6 +19,7 @@ import { drawHero, HERO_FRAMES, HERO_SIZE, type HeroDir } from './hero';
 import { drawIcon, ICON_NAMES } from './icons';
 import type { PixelCanvas } from './PixelCanvas';
 import { drawTileset, TILE } from './tiles';
+import { drawEdgeTiles, drawTileExtras } from './terrain';
 
 export const TEX = {
   hero: 'hero',
@@ -37,6 +38,7 @@ export const TEX = {
   chest: 'chest',
   monolith: 'monolith',
   nightLight: 'nightLight',
+  edges: 'edges',
 } as const;
 
 /** Текстура жителя по id. */
@@ -88,7 +90,8 @@ export function generateTextures(scene: Phaser.Scene): void {
   }
   addStrip(scene, TEX.hero, heroFrames, heroNames);
 
-  addStrip(scene, TEX.tiles, drawTileset());
+  addStrip(scene, TEX.tiles, [...drawTileset(), ...drawTileExtras()]);
+  addStrip(scene, TEX.edges, drawEdgeTiles());
   addStrip(scene, TEX.shadow, [drawShadow()]);
   addStrip(scene, TEX.slash, [0, 1, 2].map(drawSlash));
   addStrip(scene, TEX.dust, [0, 1, 2].map(drawDust));

@@ -1,3 +1,4 @@
+import type { Solid } from '../world/collision';
 import Phaser from 'phaser';
 import { PALETTE } from '../art/palette';
 import { TILE } from '../art/tiles';
@@ -78,7 +79,7 @@ export class MobManager {
     return m;
   }
 
-  private blocked = (tx: number, ty: number): boolean => this.store.isBlocked(tx, ty);
+  private blocked = (tx: number, ty: number): Solid => this.store.solidAt(tx, ty);
 
   /** Поставить моба в точку (ноги), если там свободно. */
   spawnAt(def: MobDef, x: number, y: number, packId = this.nextPack++): Mob | null {

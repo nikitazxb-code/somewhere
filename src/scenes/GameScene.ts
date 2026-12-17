@@ -383,7 +383,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Телепорт с поиском ближайшего свободного места. */
   teleport(x: number, y: number): void {
-    const blocked = (tx: number, ty: number) => this.world.tiles.isBlocked(tx, ty);
+    const blocked = (tx: number, ty: number) => this.world.tiles.solidAt(tx, ty);
     for (let r = 0; r < 40; r++)
       for (let a = 0; a < Math.max(1, r * 6); a++) {
         const ang = (a / Math.max(1, r * 6)) * Math.PI * 2;
@@ -495,7 +495,7 @@ export class GameScene extends Phaser.Scene {
         vel.x * dt,
         vel.y * dt,
         TILE,
-        (tx, ty) => store.isBlocked(tx, ty),
+        (tx, ty) => store.solidAt(tx, ty),
       );
       // Упёрлись в стену при ходьбе к цели мыши: цель сбрасываем
       if (this.walkTarget && next.x === this.player.x && next.y === this.player.y) this.walkTarget = null;
@@ -515,7 +515,7 @@ export class GameScene extends Phaser.Scene {
     this.combat.update(dt);
     if (this.engage && (this.engage.dead || this.engage.asleep)) this.engage = null;
     if (!this.dungeons.current) {
-      const blocked = (tx: number, ty: number) => this.world.tiles.isBlocked(tx, ty);
+      const blocked = (tx: number, ty: number) => this.world.tiles.solidAt(tx, ty);
       this.sites.update(dt, { x: this.player.x, y: this.player.y }, blocked);
       this.mentor.update(dt, this.rng, blocked);
       this.bossFight.update(dt, dead ? null : { x: this.player.x, y: this.player.cy });

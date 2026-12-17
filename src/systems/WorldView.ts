@@ -3,11 +3,14 @@ import { TEX } from '../art/textures';
 import { TILE } from '../art/tiles';
 import { CHUNK, chunkKey, NO_OBJECT, WORLD_CHUNKS } from '../world/chunk';
 import type { TileWorld } from '../world/TileWorld';
+import { decorAt, EDGE, edgeTile, groundLook, groupOf, type GroundLook } from '../art/terrain';
 
 interface BuiltChunk {
   cx: number;
   cy: number;
   map: Phaser.Tilemaps.Tilemap;
+  /** Стыки земли: отдельная карта с тайлами 8×8. */
+  edges: Phaser.Tilemaps.Tilemap;
 }
 
 export interface ChunkRange {
@@ -67,6 +70,7 @@ export class WorldView {
     for (const [key, c] of this.built) {
       if (c.cx < keep.x0 || c.cx > keep.x1 || c.cy < keep.y0 || c.cy > keep.y1) {
         c.map.destroy();
+        c.edges.destroy();
         this.built.delete(key);
       }
     }
@@ -94,35 +98,110 @@ export class WorldView {
 
   private build(cx: number, cy: number): void {
     const data = this.store.get(cx, cy);
+    const ox = cx * CHUNK_PX;
+    const oy = cy * CHUNK_PX;
     const map = this.scene.make.tilemap({ tileWidth: TILE, tileHeight: TILE, width: CHUNK, height: CHUNK });
     const ts = map.addTilesetImage(TEX.tiles, TEX.tiles, TILE, TILE, 0, 0);
     if (!ts) throw new Error('Тайлсет не создан');
-    const ground = map.createBlankLayer('g', ts, cx * CHUNK_PX, cy * CHUNK_PX);
-    const objects = map.createBlankLayer('o', ts, cx * CHUNK_PX, cy * CHUNK_PX);
-    if (!ground || !objects) throw new Error('Слой чанка не создан');
+    const ground = map.createBlankLayer('g', ts, ox, oy);
+    const decor = map.createBlankLayer('d', ts, ox, oy);
+    const objects = map.createBlankLayer('o', ts, ox, oy);
+    if (!ground || !decor || !objects) throw new Error('Слой чанка не создан');
     const g: number[][] = [];
+    const dc: number[][] = [];
     const o: number[][] = [];
+    const looks: GroundLook[] = [];
+    const decorLooks: (GroundLook | null)[] = [];
     for (let y = 0; y < CHUNK; y++) {
       const gr: number[] = [];
+      const dr: number[] = [];
       const orow: number[] = [];
       for (let x = 0; x < CHUNK; x++) {
         const i = y * CHUNK + x;
-        gr.push(data.ground[i] as number);
+        const gid = data.ground[i] as number;
+        const look = groundLook(gid, cx * CHUNK + x, cy * CHUNK + y);
+        looks.push(look);
+        gr.push(look.index);
         const ob = data.objects[i] as number;
         orow.push(ob === NO_OBJECT ? -1 : ob - 1);
+        const dl = decorAt(gid, ob !== NO_OBJECT, cx * CHUNK + x, cy * CHUNK + y);
+        decorLooks.push(dl);
+        dr.push(dl ? dl.index : -1);
       }
       g.push(gr);
+      dc.push(dr);
       o.push(orow);
     }
     ground.putTilesAt(g, 0, 0, false);
+    decor.putTilesAt(dc, 0, 0, false);
     objects.putTilesAt(o, 0, 0, false);
+    // Отражения: одна и та же текстура не повторяется сеткой
+    for (let y = 0; y < CHUNK; y++)
+      for (let x = 0; x < CHUNK; x++) {
+        const look = looks[y * CHUNK + x];
+        const t = ground.layer.data[y]?.[x];
+        if (t && look) {
+          t.flipX = look.flipX;
+          t.flipY = look.flipY;
+        }
+        const dl = decorLooks[y * CHUNK + x];
+        const td = decor.layer.data[y]?.[x];
+        if (td && dl) td.flipX = dl.flipX;
+      }
     ground.setDepth(-10);
+    decor.setDepth(-8);
     objects.setDepth(-5);
-    this.built.set(chunkKey(cx, cy), { cx, cy, map });
+    const edges = this.buildEdges(cx, cy, data.ground);
+    this.built.set(chunkKey(cx, cy), { cx, cy, map, edges });
+  }
+
+  /** Слой стыков: на каждую четверть клетки — край соседней земли старшей группы. */
+  private buildEdges(cx: number, cy: number, groundIds: Uint8Array): Phaser.Tilemaps.Tilemap {
+    const S = CHUNK + 2;
+    const groups = new Int8Array(S * S);
+    for (let y = -1; y <= CHUNK; y++)
+      for (let x = -1; x <= CHUNK; x++) {
+        const inside = x >= 0 && y >= 0 && x < CHUNK && y < CHUNK;
+        // Соседние чанки читаются через хранилище: стыки продолжаются через границу
+        const id = inside
+          ? (groundIds[y * CHUNK + x] as number)
+          : this.store.groundAt(cx * CHUNK + x, cy * CHUNK + y);
+        groups[(y + 1) * S + x + 1] = groupOf(id);
+      }
+    const G = (x: number, y: number) => groups[(y + 1) * S + x + 1] as number;
+    const rows: number[][] = [];
+    for (let y = 0; y < CHUNK * 2; y++) rows.push(new Array<number>(CHUNK * 2).fill(-1));
+    for (let y = 0; y < CHUNK; y++)
+      for (let x = 0; x < CHUNK; x++) {
+        const gc = G(x, y);
+        if (gc < 0) continue;
+        for (let q = 0; q < 4; q++) {
+          const hx = q & 1 ? 1 : -1;
+          const vy = q & 2 ? 1 : -1;
+          const e = edgeTile(gc, G(x + hx, y), G(x, y + vy), G(x + hx, y + vy), q);
+          if (e >= 0) (rows[y * 2 + (q >> 1)] as number[])[x * 2 + (q & 1)] = e;
+        }
+      }
+    const map = this.scene.make.tilemap({
+      tileWidth: EDGE,
+      tileHeight: EDGE,
+      width: CHUNK * 2,
+      height: CHUNK * 2,
+    });
+    const ts = map.addTilesetImage(TEX.edges, TEX.edges, EDGE, EDGE, 0, 0);
+    if (!ts) throw new Error('Тайлсет стыков не создан');
+    const layer = map.createBlankLayer('e', ts, cx * CHUNK_PX, cy * CHUNK_PX);
+    if (!layer) throw new Error('Слой стыков не создан');
+    layer.putTilesAt(rows, 0, 0, false);
+    layer.setDepth(-9);
+    return map;
   }
 
   destroy(): void {
-    for (const c of this.built.values()) c.map.destroy();
+    for (const c of this.built.values()) {
+      c.map.destroy();
+      c.edges.destroy();
+    }
     this.built.clear();
   }
 }

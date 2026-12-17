@@ -118,14 +118,26 @@ Esc не перехватывается (без `preventDefault`): закрыв�
   деревня, отдых, выход из подземелья), раз в минуту и при паузе платформы.
 - Настройки (громкость музыки и эффектов, размер интерфейса, язык) лежат в том же сохранении.
 
+## Земля и препятствия
+
+- Стыки земли: отдельный слой кусочков 8×8 с рваным краем; старшая земля наползает на младшую (песок → … → трава →
+  вода → дорога → брусчатка). Соседи читаются и из соседних чанков, поэтому стыки не обрываются на границе чанка.
+- У земли по 2 доп. варианта рисунка и случайные отражения, сверху мелкие детали (камешки, трава, цветы, грибы,
+  ветки, листья, трещины, сугробы). Всё выбирается по хэшу координат и не попадает в сохранение.
+- Коллизия по форме: маска пикселей из рисунка объекта без обводки (камни, деревья, кусты, бочки, колодец, забор).
+  Стены, крыши и вода заняты целиком. Упершись в округлый край, герой соскальзывает вбок.
+
 ## Сутки, погода, звук
 
 - Сутки длятся 9 минут (`src/systems/dayNight.ts`). Ночью темно вокруг светлого пятна у героя и мобов до ×1,5.
 - Погода (ясно, дождь, туман) выбирается по seed блоками по 6 игровых часов, первые 12 часов всегда ясно.
 - Жители днём гуляют по деревне, вечером собираются у трактира, ночью уходят по домам. Торговец, староста и
   трактирщик всегда на месте.
-- Звук: Web Audio (`src/audio/`), эффекты и музыка (меню, день, ночь, подземелье, босс) синтезируются кодом.
-  Включается после первого касания, подчиняется `isAudioEnabled` площадки и паузе. Своей кнопки «выключить звук» нет,
+- Звук: Web Audio (`src/audio/`). Основная тема (меню, день, ночь) — файл `public/music/theme.mp3`, грузится в
+  фоне после первого касания и играет кусками со «сбоями» (`glitchTheme.ts`): заикания, остановка плёнки, перескоки,
+  «хруст», выпадения, скачки высоты, обрывки задом наперёд; ночью глуше. Пока тема не загрузилась, а также в
+  подземельях и боях с боссами играют синтезированные треки. Эффекты синтезируются кодом, иногда «ошибаются»
+  (повтор или не та высота). Включается после первого касания, подчиняется `isAudioEnabled` площадки и паузе. Своей кнопки «выключить звук» нет,
   только ползунки музыки и эффектов в настройках.
 - В отладке (`?debug=1`) клавиша H перематывает время на 3 часа.
 
@@ -135,17 +147,18 @@ Esc не перехватывается (без `preventDefault`): закрыв�
 src/
   main.ts              # вход: платформа, язык, Phaser, ресайз, пауза по событиям платформы
   platform/            # PlatformService, BasePlatform, LocalPlatform, createPlatform
-  audio/               # AudioEngine, sfx (эффекты), music (процедурные петли)
+  audio/               # AudioEngine, sfx (эффекты), music (процедурные петли), glitchTheme (тема со сбоями)
   scenes/              # Boot (генерация текстур), Menu, Prologue, Game (мир, герой, камера), UI (HUD и touch), Ending
   systems/             # save/ (формат, миграции, снимок, кодек тумана), SaveManager, dayNight, settings, QuestState, QuestDirector, questBoard, BossFight, bossLogic, SiteManager, Dungeons, Chests, WorldChanges, dialog, trade, interact, I18n, display, context, debug, WorldView, combat (формулы), CombatSystem,
                        # HeroState, progression (уровни, перки), MobManager, mobBrain (ИИ), spawnTable,
                        # Projectiles, Drops, Effects, loot
   data/                # types и validate для data/*.json, gameData (загрузка с проверкой)
   world/               # rng, noise, biomes, chunk, WorldGen, ChunkStore, collision, Explored,
-                       # SitePlan, siteLayout, roads, dungeon, DungeonStore, TileWorld, MapCache
+                       # SitePlan, siteLayout, roads, dungeon, DungeonStore, TileWorld, MapCache,
+                       # collision (движение, маски пикселей), shapes (формы препятствий)
   entities/            # Player, Mob, Npc
   input/               # InputHub (общее состояние ввода), moveVector (чистая математика)
-  art/                 # palette, PixelCanvas, hero, tiles, mobs, items, effects, icons, textures
+  art/                 # terrain (стыки земли, варианты, детали), palette, PixelCanvas, hero, tiles, mobs, items, effects, icons, textures
   ui/                  # TouchControls, Minimap, Hud, TopBar, DeathPanel, InventoryPanel, PerkPanel, DialogPanel, TradePanel,
                        # JournalPanel, QuestTracker, BossBar, MenuPanel, settingsMenu, newGameForm, MapPanel, SkyOverlay, room (комната пролога и финала),
                        # inventoryLayout и itemInfo (чистые функции), Button, safeArea

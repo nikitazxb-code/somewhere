@@ -1,5 +1,7 @@
 import { CHUNK, chunkKey, NO_OBJECT, tileToChunk, WORLD_TILES, type ChunkData } from './chunk';
 import { isBlockingTile, TileId } from '../art/tiles';
+import type { Solid } from './collision';
+import { shapeOf } from './shapes';
 import type { WorldGen } from './WorldGen';
 
 /** Кэш данных чанков с ограничением по количеству (LRU). */
@@ -69,6 +71,13 @@ export class ChunkStore {
     if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return true;
     const o = this.objectAt(tx, ty);
     return o >= 0 && isBlockingTile(o);
+  }
+
+  solidAt(tx: number, ty: number): Solid {
+    if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return true;
+    if (isBlockingTile(this.groundAt(tx, ty))) return true;
+    const o = this.objectAt(tx, ty);
+    return o >= 0 && isBlockingTile(o) ? shapeOf(o) : false;
   }
 
   isBlocked(tx: number, ty: number): boolean {

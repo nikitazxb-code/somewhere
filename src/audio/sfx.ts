@@ -48,13 +48,13 @@ function noise(ctx: BaseAudioContext): AudioBuffer {
   return buf;
 }
 
-function tone(ctx: BaseAudioContext, out: AudioNode, t0: number, n: Tone): void {
+function tone(ctx: BaseAudioContext, out: AudioNode, t0: number, n: Tone, pitch = 1): void {
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   const start = t0 + (n.at ?? 0);
   o.type = n.wave;
-  o.frequency.setValueAtTime(n.from, start);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, n.to), start + n.dur);
+  o.frequency.setValueAtTime(n.from * pitch, start);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, n.to * pitch), start + n.dur);
   g.gain.setValueAtTime(0.0001, start);
   g.gain.exponentialRampToValueAtTime(n.vol, start + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
@@ -90,8 +90,8 @@ function burst(
 const arp = (wave: Wave, notes: number[], step: number, dur: number, vol: number): Tone[] =>
   notes.map((f, i) => ({ wave, from: f, to: f, dur, vol, at: i * step }));
 
-/** Сыграть эффект в момент t0. */
-export function playSfx(ctx: BaseAudioContext, out: AudioNode, name: Sfx, t0: number): void {
+/** Сыграть эффект в момент t0; pitch ≠ 1 — «не та» высота (сбой). */
+export function playSfx(ctx: BaseAudioContext, out: AudioNode, name: Sfx, t0: number, pitch = 1): void {
   const tones: Tone[] = [];
   switch (name) {
     case 'swing':
@@ -142,5 +142,5 @@ export function playSfx(ctx: BaseAudioContext, out: AudioNode, name: Sfx, t0: nu
       tones.push({ wave: 'sine', from: 900, to: 700, dur: 0.035, vol: 0.12 });
       break;
   }
-  for (const n of tones) tone(ctx, out, t0, n);
+  for (const n of tones) tone(ctx, out, t0, n, pitch);
 }

@@ -1,4 +1,6 @@
 import { isBlockingTile, TileId } from '../art/tiles';
+import type { Solid } from './collision';
+import { shapeOf } from './shapes';
 import { CHUNK, CHUNK_AREA, NO_OBJECT, type ChunkData } from './chunk';
 import type { DungeonPlan } from './dungeon';
 import type { TileWorld } from './TileWorld';
@@ -63,6 +65,13 @@ export class DungeonStore implements TileWorld {
 
   biomeAt(): number {
     return 0;
+  }
+
+  solidAt(tx: number, ty: number): Solid {
+    if (!this.inside(tx, ty)) return true;
+    if (isBlockingTile(this.groundAt(tx, ty))) return true;
+    const o = this.objectAt(tx, ty);
+    return o >= 0 && isBlockingTile(o) ? shapeOf(o) : false;
   }
 
   isBlocked(tx: number, ty: number): boolean {

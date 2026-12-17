@@ -80,6 +80,8 @@ export const BLOCKING_TILES: readonly number[] = [
   TileId.rock,
   TileId.boulder,
   TileId.snowPine,
+  TileId.bush,
+  TileId.deadBush,
   TileId.void,
   TileId.wall,
   TileId.wallWindow,
@@ -192,10 +194,11 @@ function drawPine(p: PixelCanvas, snowy: boolean): void {
   p.outline();
 }
 
-function drawTile(id: number): PixelCanvas {
+/** Рисунок тайла; variant > 0 — тот же тайл с другим разбросом деталей. */
+export function drawTile(id: number, variant = 0): PixelCanvas {
   const p = new PixelCanvas(TILE, TILE);
   // Фиксированный seed на тайл: тайлсет всегда одинаковый
-  const rng = new Rng(1000 + id);
+  const rng = new Rng(1000 + id + variant * 7919);
   switch (id) {
     case TileId.grass:
       speckle(p, rng, 'grass', ['grassDark', 'grassLight'], 14);
