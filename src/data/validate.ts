@@ -9,6 +9,8 @@ import {
   MOB_SHAPES,
   MOB_WEAPONS,
   PERK_STATS,
+  NPC_ROLES,
+  DIALOG_ACTIONS,
   PROJECTILE_KINDS,
   RARITIES,
   WEAPON_TYPES,
@@ -18,6 +20,10 @@ import {
   type ItemDef,
   type LootTable,
   type MobDef,
+  type MobSprite,
+  type NpcDef,
+  type Dialogue,
+  type DialogNode,
   type PerkDef,
   type WeaponStats,
 } from './types';
@@ -156,6 +162,28 @@ export function parseItems(raw: unknown): Map<string, ItemDef> {
   return out;
 }
 
+function parseSprite(v: unknown, p: string): MobSprite {
+  const sp = obj(v, p);
+  const c = obj(sp.colors, `${p}.colors`);
+  const main = color(c.main, `${p}.colors.main`);
+  const shade = color(c.shade, `${p}.colors.shade`);
+  const size = int(sp.size, `${p}.size`);
+  if (size !== 16 && size !== 24) fail(`${p}.size`, 'размер 16 или 24');
+  return {
+    shape: oneOf(sp.shape, MOB_SHAPES, `${p}.shape`),
+    size,
+    weapon: oneOf(sp.weapon, MOB_WEAPONS, `${p}.weapon`),
+    colors: {
+      main,
+      shade,
+      accent: color(c.accent, `${p}.colors.accent`),
+      eye: color(c.eye, `${p}.colors.eye`),
+      cloth: c.cloth === undefined ? main : color(c.cloth, `${p}.colors.cloth`),
+      clothShade: c.clothShade === undefined ? shade : color(c.clothShade, `${p}.colors.clothShade`),
+    },
+  };
+}
+
 export function parseMobs(raw: unknown): Map<string, MobDef> {
   const root = obj(raw, 'mobs');
   version(root, 'mobs');
@@ -165,12 +193,6 @@ export function parseMobs(raw: unknown): Map<string, MobDef> {
     const id = str(o.id, `mobs[${i}].id`);
     const p = `mobs.${id}`;
     if (out.has(id)) fail(p, 'повтор id');
-    const sp = obj(o.sprite, `${p}.sprite`);
-    const c = obj(sp.colors, `${p}.sprite.colors`);
-    const main = color(c.main, `${p}.sprite.colors.main`);
-    const shade = color(c.shade, `${p}.sprite.colors.shade`);
-    const size = int(sp.size, `${p}.sprite.size`);
-    if (size !== 16 && size !== 24) fail(`${p}.sprite.size`, 'размер 16 или 24');
     const ai = oneOf(o.ai, MOB_AI, `${p}.ai`);
     const mob: MobDef = {
       id,
@@ -191,20 +213,7 @@ export function parseMobs(raw: unknown): Map<string, MobDef> {
       biomes: arr(o.biomes, `${p}.biomes`).map((b, j) => oneOf(b, BIOME_NAMES, `${p}.biomes[${j}]`)),
       weight: num(o.weight, `${p}.weight`, 0),
       loot: str(o.loot, `${p}.loot`),
-      sprite: {
-        shape: oneOf(sp.shape, MOB_SHAPES, `${p}.sprite.shape`),
-        size,
-        weapon: oneOf(sp.weapon, MOB_WEAPONS, `${p}.sprite.weapon`),
-        colors: {
-          main,
-          shade,
-          accent: color(c.accent, `${p}.sprite.colors.accent`),
-          eye: color(c.eye, `${p}.sprite.colors.eye`),
-          cloth: c.cloth === undefined ? main : color(c.cloth, `${p}.sprite.colors.cloth`),
-          clothShade:
-            c.clothShade === undefined ? shade : color(c.clothShade, `${p}.sprite.colors.clothShade`),
-        },
-      },
+      sprite: parseSprite(o.sprite, `${p}.sprite`),
     };
     if (o.projectile !== undefined) {
       const pr = obj(o.projectile, `${p}.projectile`);
@@ -270,13 +279,89 @@ export function parsePerks(raw: unknown): Map<string, PerkDef> {
   return out;
 }
 
-export function parseGameData(items: unknown, mobs: unknown, loot: unknown, perks: unknown): GameData {
+export function parseNpcs(raw: unknown): Map<string, NpcDef> {
+  const root = obj(raw, 'npcs');
+  version(root, 'npcs');
+  const out = new Map<string, NpcDef>();
+  arr(root.npcs, 'npcs.npcs').forEach((v, i) => {
+    const o = obj(v, `npcs[${i}]`);
+    const id = str(o.id, `npcs[${i}].id`);
+    const p = `npcs.${id}`;
+    if (out.has(id)) fail(p, 'повтор id');
+    out.set(id, {
+      id,
+      role: oneOf(o.role, NPC_ROLES, `${p}.role`),
+      dialogue: str(o.dialogue, `${p}.dialogue`),
+      sprite: parseSprite(o.sprite, `${p}.sprite`),
+      stock:
+        o.stock === undefined ? [] : arr(o.stock, `${p}.stock`).map((s, j) => str(s, `${p}.stock[${j}]`)),
+    });
+  });
+  return out;
+}
+
+export function parseDialogues(raw: unknown): Map<string, Dialogue> {
+  const root = obj(raw, 'dialogues');
+  version(root, 'dialogues');
+  const out = new Map<string, Dialogue>();
+  for (const [id, dv] of Object.entries(obj(root.dialogues, 'dialogues.dialogues'))) {
+    const p = `dialogues.${id}`;
+    const d = obj(dv, p);
+    const nodes: Record<string, DialogNode> = {};
+    for (const [nid, nv] of Object.entries(obj(d.nodes, `${p}.nodes`))) {
+      const np = `${p}.nodes.${nid}`;
+      const n = obj(nv, np);
+      const text = arr(n.text, `${np}.text`).map((t, j) => str(t, `${np}.text[${j}]`));
+      if (text.length === 0) fail(`${np}.text`, 'нужна хотя бы одна реплика');
+      const options = arr(n.options, `${np}.options`).map((ov, j) => {
+        const op = `${np}.options[${j}]`;
+        const o = obj(ov, op);
+        const opt: DialogNode['options'][number] = { text: str(o.text, `${op}.text`) };
+        if (o.next !== undefined) opt.next = str(o.next, `${op}.next`);
+        if (o.action !== undefined) opt.action = oneOf(o.action, DIALOG_ACTIONS, `${op}.action`);
+        if (!opt.next && !opt.action) fail(op, 'нужен next или action');
+        return opt;
+      });
+      if (options.length === 0 || options.length > 3) fail(`${np}.options`, 'от 1 до 3 вариантов');
+      nodes[nid] = { text, options };
+    }
+    const start = str(d.start, `${p}.start`);
+    if (!nodes[start]) fail(`${p}.start`, `нет узла ${start}`);
+    for (const [nid, n] of Object.entries(nodes))
+      n.options.forEach((o, j) => {
+        if (o.next && !nodes[o.next]) fail(`${p}.nodes.${nid}.options[${j}].next`, `нет узла ${o.next}`);
+      });
+    out.set(id, { id, start, nodes });
+  }
+  return out;
+}
+
+export interface RawData {
+  items: unknown;
+  mobs: unknown;
+  loot: unknown;
+  perks: unknown;
+  npcs: unknown;
+  dialogues: unknown;
+}
+
+export function parseGameData(raw: RawData): GameData {
   const data: GameData = {
-    items: parseItems(items),
-    mobs: parseMobs(mobs),
-    loot: parseLoot(loot),
-    perks: parsePerks(perks),
+    items: parseItems(raw.items),
+    mobs: parseMobs(raw.mobs),
+    loot: parseLoot(raw.loot),
+    perks: parsePerks(raw.perks),
+    npcs: parseNpcs(raw.npcs),
+    dialogues: parseDialogues(raw.dialogues),
   };
+  for (const n of data.npcs.values()) {
+    if (!data.dialogues.has(n.dialogue)) fail(`npcs.${n.id}.dialogue`, `нет диалога ${n.dialogue}`);
+    n.stock.forEach((id, j) => {
+      if (!data.items.has(id)) fail(`npcs.${n.id}.stock[${j}]`, `нет предмета ${id}`);
+    });
+  }
+  for (const r of NPC_ROLES)
+    if (![...data.npcs.values()].some((n) => n.role === r)) fail('npcs', `нет жителя с ролью ${r}`);
   for (const pk of data.perks.values())
     if (!data.items.has(pk.icon)) fail(`perks.${pk.id}.icon`, `нет предмета ${pk.icon}`);
   for (const [id, t] of data.loot)

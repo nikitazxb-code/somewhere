@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TEX } from '../art/textures';
 import { TILE } from '../art/tiles';
 import { CHUNK, chunkKey, NO_OBJECT, WORLD_CHUNKS } from '../world/chunk';
-import type { ChunkStore } from '../world/ChunkStore';
+import type { TileWorld } from '../world/TileWorld';
 
 interface BuiltChunk {
   cx: number;
@@ -43,7 +43,7 @@ export class WorldView {
 
   constructor(
     private scene: Phaser.Scene,
-    private store: ChunkStore,
+    private store: TileWorld,
   ) {}
 
   get loadedCount(): number {

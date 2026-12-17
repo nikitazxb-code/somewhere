@@ -103,3 +103,25 @@ export function drawCampfire(frame: number): PixelCanvas {
   p.outline();
   return p;
 }
+
+/** Сундук: кадр 0 закрыт, 1 открыт. */
+export function drawChest(open: boolean): PixelCanvas {
+  const p = new PixelCanvas(16, 16);
+  p.rect(2, 7, 12, 8, 'wood');
+  p.rect(2, 7, 12, 1, 'woodLight');
+  p.rect(2, 14, 12, 1, 'woodDark');
+  p.rect(2, 10, 12, 1, 'goldDark');
+  if (open) {
+    // Крышка откинута назад, внутри блестит
+    p.rect(2, 3, 12, 4, 'woodDark');
+    p.rect(3, 7, 10, 2, 'outline');
+    p.rect(5, 7, 2, 1, 'gold');
+    p.rect(9, 8, 2, 1, 'gold');
+  } else {
+    p.rect(2, 5, 12, 3, 'wood');
+    p.rect(2, 5, 12, 1, 'woodLight');
+    p.rect(7, 9, 2, 3, 'gold');
+  }
+  p.outline();
+  return p;
+}

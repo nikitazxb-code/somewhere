@@ -1,3 +1,8 @@
+import { GAME_DATA } from '../data/gameData';
+import { DialogSession, type DialogView } from '../systems/dialog';
+import { DialogPanel } from '../ui/DialogPanel';
+import { TradePanel } from '../ui/TradePanel';
+import type { TalkRequest } from './GameScene';
 import Phaser from 'phaser';
 import { css } from '../art/palette';
 import type { InputScheme } from '../input/InputHub';
@@ -34,6 +39,10 @@ export class UIScene extends Phaser.Scene {
   private death!: DeathPanel;
   private topBar!: TopBar;
   private inventory!: InventoryPanel;
+  private dialog!: DialogPanel;
+  private trade!: TradePanel;
+  private talkSession: DialogSession | null = null;
+  private talkReq: TalkRequest | null = null;
   private perks!: PerkPanel;
   /** Указатель, который нажал кнопку верхнего ряда. */
   private topBarPointer: number | null = null;
@@ -66,6 +75,12 @@ export class UIScene extends Phaser.Scene {
       chosen: (id) => this.onPerkChosen(id),
       close: () => this.closeModal(),
     });
+    this.dialog = new DialogPanel(this, { choose: (i) => this.onDialogChoose(i) });
+    this.trade = new TradePanel(this, game.hero, {
+      buy: (id) => game.buyItem(id),
+      sell: (id) => game.sellItem(id),
+      close: () => this.closeModal(),
+    });
     const offLevel = game.hero.leveledUp.on(() => {
       game.notify(this.ctx.input.scheme === 'touch' ? 'toast.perkHintTouch' : 'toast.perkHint');
     });
@@ -88,6 +103,13 @@ export class UIScene extends Phaser.Scene {
     this.minimap.redraw(game.world.playerTile.x, game.world.playerTile.y);
     const onToast = (text: string) => this.pushFeed(text);
     game.events.on('toast', onToast);
+    const onTalk = (req: TalkRequest) => this.openTalk(req);
+    game.events.on('talk', onTalk);
+    const onWorld = () => {
+      this.minimap.setWorld(game.world.tiles, game.world.explored);
+      this.minimap.redraw(game.world.playerTile.x, game.world.playerTile.y);
+    };
+    game.events.on('world-changed', onWorld);
     const onDied = () => {
       this.closeModal();
       this.controls.setVisible(false);
@@ -111,6 +133,8 @@ export class UIScene extends Phaser.Scene {
       unsub();
       offLevel();
       game.events.off('toast', onToast);
+      game.events.off('talk', onTalk);
+      game.events.off('world-changed', onWorld);
       game.events.off('player-died', onDied);
       game.events.off('player-respawned', onRespawned);
       game.events.off('player-tile', onTile);
@@ -173,6 +197,8 @@ export class UIScene extends Phaser.Scene {
     this.debugText?.setPosition(Math.round(this.safe.left + 8 * u), Math.round(this.topBar.bottom + 8 * u));
     this.death.layout(w, h, this.unit);
     this.inventory.layout(w, h, u, this.safe);
+    this.dialog.layout(w, h, u, this.safe);
+    this.trade.layout(w, h, u, this.safe);
     this.perks.layout(w, h, u, this.safe);
   }
 
@@ -289,7 +315,9 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** Открытое модальное окно (оно забирает весь ввод). */
-  private get modal(): InventoryPanel | PerkPanel | null {
+  private get modal(): InventoryPanel | PerkPanel | DialogPanel | TradePanel | null {
+    if (this.trade.visible) return this.trade;
+    if (this.dialog.visible) return this.dialog;
     if (this.perks.visible) return this.perks;
     if (this.inventory.visible) return this.inventory;
     return null;
@@ -309,11 +337,12 @@ export class UIScene extends Phaser.Scene {
       this.closeModal();
       return;
     }
-    if (this.perks.visible) {
-      const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-      if (n >= 0) this.perks.pick(n);
+    const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+    if (this.perks.visible || this.dialog.visible) {
+      if (n >= 0) (this.perks.visible ? this.perks : this.dialog).pick(n);
       return;
     }
+    if (this.trade.visible) return;
     if (e.code === 'KeyI') {
       if (this.inventory.visible) this.closeModal();
       else this.openModal('inventory');
@@ -337,15 +366,61 @@ export class UIScene extends Phaser.Scene {
       this.perks.setVisible(false);
       this.inventory.open();
     }
+    this.pauseForModal();
+  }
+
+  /** Мир на паузе, пока открыто окно; ввод сброшен. */
+  private pauseForModal(): void {
     this.controls.setVisible(false);
     this.ctx.input.reset();
     if (!this.scene.isPaused('Game')) this.scene.pause('Game');
+  }
+
+  /** Разговор с жителем. */
+  private openTalk(req: TalkRequest): void {
+    const d = GAME_DATA.dialogues.get(req.dialogueId);
+    if (!d || this.death.visible) return;
+    this.closeModal();
+    this.talkReq = req;
+    this.talkSession = new DialogSession(d, (n) => this.game2.randInt(n));
+    this.showDialog(this.talkSession.view());
+    this.pauseForModal();
+  }
+
+  private showDialog(v: DialogView): void {
+    const req = this.talkReq;
+    if (!req) return;
+    this.dialog.show(
+      t(`npc.${req.npcId}`),
+      t(v.text, { village: req.village }),
+      v.options.map((o) => t(o)),
+    );
+  }
+
+  private onDialogChoose(i: number): void {
+    const step = this.talkSession?.choose(i);
+    const req = this.talkReq;
+    if (!step || !req) return;
+    if (step.kind === 'node') {
+      this.showDialog(step.view);
+      return;
+    }
+    if (step.action === 'trade') {
+      this.dialog.setVisible(false);
+      this.trade.open(this.game2.tradeStock(req.site));
+      return;
+    }
+    if (step.action === 'rest') this.game2.innRest(req.site);
+    this.closeModal();
   }
 
   private closeModal(): void {
     if (!this.modalOpen) return;
     this.inventory.setVisible(false);
     this.perks.setVisible(false);
+    this.dialog.setVisible(false);
+    this.trade.setVisible(false);
+    this.talkSession = null;
     this.ctx.input.reset();
     if (this.scene.isPaused('Game')) this.scene.resume('Game');
     this.controls.setVisible(this.ctx.input.scheme === 'touch' && !this.death.visible);

@@ -4,7 +4,7 @@ import { TILE } from '../art/tiles';
 import type { MobDef } from '../data/types';
 import { Mob } from '../entities/Mob';
 import type { Vec2 } from '../input/moveVector';
-import type { ChunkStore } from '../world/ChunkStore';
+import type { TileWorld } from '../world/TileWorld';
 import { boxBlocked, moveBox } from '../world/collision';
 import type { Rng } from '../world/rng';
 import { think } from './mobBrain';
@@ -41,10 +41,16 @@ export class MobManager {
   private bars: Phaser.GameObjects.Graphics;
   /** Точки, рядом с которыми мобы не появляются (костры, трактиры). */
   safePoints: Vec2[] = [];
+  /** Дополнительная проверка безопасного места (деревни), координаты в пикселях. */
+  isSafe: (x: number, y: number) => boolean = () => false;
+  /** Случайное появление мобов по биому (в подземелье выключено). */
+  spawning = true;
+  /** Удалять мобов далеко от героя (в подземелье выключено: мобы стоят в комнатах). */
+  despawnFar = true;
 
   constructor(
     private scene: Phaser.Scene,
-    private store: ChunkStore,
+    private store: TileWorld,
     private rng: Rng,
   ) {
     this.bars = scene.add.graphics().setDepth(5e5);
@@ -113,12 +119,12 @@ export class MobManager {
 
   private nearSafe(x: number, y: number): boolean {
     const lim = SAFE_RADIUS * TILE;
-    return this.safePoints.some((p) => Math.hypot(p.x - x, p.y - y) < lim);
+    return this.isSafe(x, y) || this.safePoints.some((p) => Math.hypot(p.x - x, p.y - y) < lim);
   }
 
   update(dt: number, target: MobTarget, player: Vec2, view: Phaser.Geom.Rectangle, hooks: MobHooks): void {
     this.spawnAcc += dt;
-    if (this.spawnAcc >= SPAWN_INTERVAL) {
+    if (this.spawning && this.spawnAcc >= SPAWN_INTERVAL) {
       this.spawnAcc = 0;
       this.trySpawn(player, view);
     }
@@ -129,7 +135,7 @@ export class MobManager {
     for (const m of this.pool) {
       if (m.dead) continue;
       const d = Math.hypot(m.x - player.x, m.y - player.y);
-      if (d > despawnR) {
+      if (this.despawnFar && d > despawnR) {
         m.disable();
         continue;
       }
@@ -246,6 +252,12 @@ export class MobManager {
   /** Убрать мобов в радиусе (пикс.), например вокруг точки возрождения. */
   clearAround(x: number, y: number, r: number): void {
     for (const m of this.pool) if (!m.dead && Math.hypot(m.x - x, m.y - y) < r) m.disable();
+  }
+
+  /** Сменить тайловый мир (вход в подземелье и выход). Все мобы убираются. */
+  setWorld(world: TileWorld): void {
+    this.store = world;
+    for (const m of this.pool) if (!m.dead) m.disable();
   }
 
   destroy(): void {

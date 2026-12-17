@@ -11,7 +11,7 @@
       "ai": "melee",
       "aggro": 100,
       "reach": 13,
-      "cooldown": 1.0,
+      "cooldown": 1,
       "windup": 0.3,
       "flee": 0.2,
       "pack": [2, 3],
@@ -23,7 +23,12 @@
         "shape": "beast",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "fur", "shade": "furDark", "accent": "furLight", "eye": "mobEye" }
+        "colors": {
+          "main": "fur",
+          "shade": "furDark",
+          "accent": "furLight",
+          "eye": "mobEye"
+        }
       }
     },
     {
@@ -48,7 +53,12 @@
         "shape": "beast",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "boar", "shade": "boarDark", "accent": "tusk", "eye": "eye" }
+        "colors": {
+          "main": "boar",
+          "shade": "boarDark",
+          "accent": "tusk",
+          "eye": "eye"
+        }
       }
     },
     {
@@ -125,7 +135,7 @@
       "ai": "melee",
       "aggro": 80,
       "reach": 13,
-      "cooldown": 1.0,
+      "cooldown": 1,
       "windup": 0.3,
       "flee": 0,
       "pack": [1, 2],
@@ -137,7 +147,12 @@
         "shape": "spider",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "spider", "shade": "spiderDark", "accent": "flowerRed", "eye": "mobEye" }
+        "colors": {
+          "main": "spider",
+          "shade": "spiderDark",
+          "accent": "flowerRed",
+          "eye": "mobEye"
+        }
       }
     },
     {
@@ -186,7 +201,10 @@
       "cooldown": 1.8,
       "windup": 0.5,
       "flee": 0,
-      "projectile": { "kind": "arrow", "speed": 130 },
+      "projectile": {
+        "kind": "arrow",
+        "speed": 130
+      },
       "pack": [1, 2],
       "packAlert": true,
       "biomes": ["wasteland", "mountains"],
@@ -280,7 +298,7 @@
       "ai": "melee",
       "aggro": 80,
       "reach": 13,
-      "cooldown": 1.0,
+      "cooldown": 1,
       "windup": 0.35,
       "flee": 0,
       "pack": [2, 3],
@@ -292,7 +310,12 @@
         "shape": "blob",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "rot", "shade": "rotDark", "accent": "reed", "eye": "mobEye" }
+        "colors": {
+          "main": "rot",
+          "shade": "rotDark",
+          "accent": "reed",
+          "eye": "mobEye"
+        }
       }
     },
     {
@@ -309,7 +332,10 @@
       "cooldown": 1.6,
       "windup": 0.4,
       "flee": 0,
-      "projectile": { "kind": "spit", "speed": 110 },
+      "projectile": {
+        "kind": "spit",
+        "speed": 110
+      },
       "pack": [1, 2],
       "packAlert": false,
       "biomes": ["swamp"],
@@ -319,7 +345,12 @@
         "shape": "toad",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "toad", "shade": "toadDark", "accent": "flowerYellow", "eye": "eye" }
+        "colors": {
+          "main": "toad",
+          "shade": "toadDark",
+          "accent": "flowerYellow",
+          "eye": "eye"
+        }
       }
     },
     {
@@ -376,7 +407,12 @@
         "shape": "bat",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "bat", "shade": "batDark", "accent": "flowerRed", "eye": "mobEye" }
+        "colors": {
+          "main": "bat",
+          "shade": "batDark",
+          "accent": "flowerRed",
+          "eye": "mobEye"
+        }
       }
     },
     {
@@ -401,7 +437,12 @@
         "shape": "blob",
         "size": 16,
         "weapon": "none",
-        "colors": { "main": "slime", "shade": "toadDark", "accent": "slimeLight", "eye": "eye" }
+        "colors": {
+          "main": "slime",
+          "shade": "toadDark",
+          "accent": "slimeLight",
+          "eye": "eye"
+        }
       }
     },
     {
@@ -415,10 +456,13 @@
       "aggro": 130,
       "reach": 100,
       "keepAway": 55,
-      "cooldown": 2.0,
+      "cooldown": 2,
       "windup": 0.6,
       "flee": 0,
-      "projectile": { "kind": "fireball", "speed": 110 },
+      "projectile": {
+        "kind": "fireball",
+        "speed": 110
+      },
       "pack": [1, 2],
       "packAlert": true,
       "biomes": [],
@@ -432,6 +476,73 @@
           "main": "skinShade",
           "shade": "skinShade",
           "cloth": "robe",
+          "clothShade": "robeDark",
+          "accent": "fire",
+          "eye": "mobEye"
+        }
+      }
+    },
+    {
+      "id": "slime_king",
+      "hp": 170,
+      "damage": 14,
+      "armor": 2,
+      "speed": 38,
+      "xp": 80,
+      "ai": "melee",
+      "aggro": 120,
+      "reach": 20,
+      "cooldown": 1.4,
+      "windup": 0.55,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "loot": "boss_slime",
+      "sprite": {
+        "shape": "blob",
+        "size": 24,
+        "weapon": "none",
+        "colors": {
+          "main": "slime",
+          "shade": "toadDark",
+          "accent": "slimeLight",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "cultist_chief",
+      "hp": 150,
+      "damage": 13,
+      "armor": 3,
+      "speed": 44,
+      "xp": 90,
+      "ai": "ranged",
+      "aggro": 150,
+      "reach": 115,
+      "keepAway": 60,
+      "cooldown": 1.5,
+      "windup": 0.55,
+      "flee": 0,
+      "projectile": {
+        "kind": "fireball",
+        "speed": 110
+      },
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "loot": "boss_cultist",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 24,
+        "weapon": "staff",
+        "colors": {
+          "main": "skinShade",
+          "shade": "skinShade",
+          "cloth": "roofDark",
           "clothShade": "robeDark",
           "accent": "fire",
           "eye": "mobEye"

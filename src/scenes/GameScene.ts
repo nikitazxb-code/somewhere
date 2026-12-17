@@ -32,6 +32,15 @@ import { boxBlocked, moveBox } from '../world/collision';
 import { Explored } from '../world/Explored';
 import { mix32, Rng } from '../world/rng';
 import { WorldGen } from '../world/WorldGen';
+import type { TileWorld } from '../world/TileWorld';
+import type { Site } from '../world/siteLayout';
+import type { Npc } from '../entities/Npc';
+import { Chests } from '../systems/Chests';
+import { Dungeons } from '../systems/Dungeons';
+import { nearestInteractable, type Interactable } from '../systems/interact';
+import { SiteManager, villageName } from '../systems/SiteManager';
+import { buy, sell, stockFor } from '../systems/trade';
+import { WorldChanges } from '../systems/WorldChanges';
 
 type KeyMap = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
@@ -39,13 +48,25 @@ type KeyMap = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', P
 const REVEAL_RADIUS = 11;
 /** Дистанция взаимодействия с костром (пиксели мира). */
 const CAMPFIRE_REACH = 26;
+/** Разговор с жителем: данные для окна диалога. */
+export interface TalkRequest {
+  npcId: string;
+  dialogueId: string;
+  site: Site;
+  village: string;
+}
+
 /** Задержка перед экраном смерти, мс: облачко успевает исчезнуть. */
 const DEATH_SCREEN_DELAY = 900;
 
 /** Данные мира, которые нужны интерфейсу (мини-карта, отладка). */
 export interface WorldInfo {
   gen: WorldGen;
+  /** Поверхность. */
   store: ChunkStore;
+  /** Текущий тайловый мир: поверхность или подземелье. */
+  tiles: TileWorld;
+  /** Туман текущего мира. */
   explored: Explored;
   /** Позиция героя в тайлах. */
   playerTile: Vec2;
@@ -69,7 +90,15 @@ export class GameScene extends Phaser.Scene {
   private effects!: Effects;
   private campfire!: Phaser.GameObjects.Sprite;
   private respawnPoint: Vec2 = { x: 0, y: 0 };
-  private nearFire = false;
+  /** Ближайшая цель для кнопки действия и её подсказка. */
+  private focus: Interactable | null = null;
+  private focusKey = '';
+  readonly changes = new WorldChanges();
+  private chests!: Chests;
+  private sites!: SiteManager;
+  private dungeons!: Dungeons;
+  /** Туман поверхности (пока герой в подземелье). */
+  private surfaceExplored!: Explored;
   world!: WorldInfo;
   hero!: HeroState;
 
@@ -81,7 +110,8 @@ export class GameScene extends Phaser.Scene {
     this.ctx = getContext(this);
     const gen = new WorldGen(this.ctx.seed);
     const store = new ChunkStore(gen);
-    this.world = { gen, store, explored: new Explored(), playerTile: { ...gen.spawn } };
+    this.surfaceExplored = new Explored();
+    this.world = { gen, store, tiles: store, explored: this.surfaceExplored, playerTile: { ...gen.spawn } };
     this.view = new WorldView(this, store);
     this.hero = new HeroState();
     // Случайность боя и спавна: не влияет на мир, но тоже без Math.random
@@ -113,6 +143,27 @@ export class GameScene extends Phaser.Scene {
       (key, params) => this.notify(key, params),
     );
     this.combat.onPlayerDeath = () => this.onDeath();
+    this.combat.onMobKilled = (m) => {
+      if (this.dungeons.onKilled(m)) this.notify('toast.bossDown');
+    };
+    this.chests = new Chests(this, this.changes, (table, x, y) => {
+      this.combat.dropLoot(table, x, y);
+      this.effects.puff(x, y, 0.8);
+      this.notify('toast.chestOpened');
+    });
+    this.dungeons = new Dungeons(this.ctx.seed, this.changes);
+    this.sites = new SiteManager(this, gen.sites, this.ctx.seed, this.changes, this.chests, this.rng, {
+      talk: (npc, site) => this.talk(npc, site),
+      enterDungeon: (site) => this.enterDungeon(site),
+      bless: () => {
+        this.hero.restore();
+        this.effects.puff(this.player.x, this.player.cy, 1.2);
+        this.notify('toast.blessed');
+      },
+      spawnGuards: (mob, x, y) => this.debugSpawn(x, y, mob ?? undefined),
+      enterVillage: (site) => this.notify('village.welcome', { name: villageName(this.ctx.seed, site) }),
+    });
+    this.mobs.isSafe = (x, y) => !this.dungeons.current && this.sites.isSafe(x, y);
     this.hero.leveledUp.on((lv) => {
       this.notify('toast.levelUp', { n: lv });
       this.effects.puff(this.player.x, this.player.cy, 1.4);
@@ -128,6 +179,8 @@ export class GameScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.postStep, this);
       this.view.destroy();
       this.mobs.destroy();
+      this.sites.clear();
+      this.chests.remove();
     });
 
     // Видимые чанки строятся сразу, чтобы первый кадр был без дыр
@@ -197,14 +250,14 @@ export class GameScene extends Phaser.Scene {
     const ty = Math.floor(y / TILE);
     const def =
       (id ? GAME_DATA.mobs.get(id) : null) ??
-      pickWeighted(mobsForBiome(this.world.store.biomeAt(tx, ty)), () => this.rng.next()) ??
+      pickWeighted(mobsForBiome(this.world.tiles.biomeAt(tx, ty)), () => this.rng.next()) ??
       GAME_DATA.mobs.get('wolf');
     return def ? this.mobs.spawnPack(def, x, y) : 0;
   }
 
   /** Телепорт с поиском ближайшего свободного места. */
   teleport(x: number, y: number): void {
-    const blocked = (tx: number, ty: number) => this.world.store.isBlocked(tx, ty);
+    const blocked = (tx: number, ty: number) => this.world.tiles.isBlocked(tx, ty);
     for (let r = 0; r < 40; r++)
       for (let a = 0; a < Math.max(1, r * 6); a++) {
         const ang = (a / Math.max(1, r * 6)) * Math.PI * 2;
@@ -293,7 +346,7 @@ export class GameScene extends Phaser.Scene {
     this.player.moveMul = this.hero.speedMul();
     const vel = this.player.tick(dt, move);
     if (!dead) {
-      const store = this.world.store;
+      const store = this.world.tiles;
       const next = moveBox(
         { x: this.player.x, y: this.player.y, w: Player.BOX_W, h: Player.BOX_H },
         vel.x * dt,
@@ -318,7 +371,11 @@ export class GameScene extends Phaser.Scene {
     );
     this.combat.update(dt);
     if (this.engage && (this.engage.dead || this.engage.asleep)) this.engage = null;
-    this.checkCampfire();
+    if (!this.dungeons.current)
+      this.sites.update(dt, { x: this.player.x, y: this.player.y }, (tx, ty) =>
+        this.world.tiles.isBlocked(tx, ty),
+      );
+    this.updateFocus();
   }
 
   /** Клик и удержание мыши: по мобу — атака, по земле — ходьба. */
@@ -397,25 +454,140 @@ export class GameScene extends Phaser.Scene {
     else if (r === 'full') this.notify('toast.hpFull');
   }
 
-  /** Кнопка действия: у костра — отдых и новая точка возрождения. */
-  private doAction(): void {
-    if (this.distToFire() <= CAMPFIRE_REACH) {
-      this.hero.restore();
-      this.respawnPoint = { x: this.campfire.x, y: this.campfire.y + TILE * 1.5 };
-      this.notify('toast.rested');
-      return;
+  /** Все цели кнопки действия в текущем мире. */
+  private interactables(): Interactable[] {
+    if (this.dungeons.current)
+      return [...this.dungeons.interactables(() => this.leaveDungeon()), ...this.chests.interactables()];
+    const fire: Interactable = {
+      x: this.campfire.x,
+      y: this.campfire.y,
+      reach: CAMPFIRE_REACH,
+      hint: 'hint.campfire',
+      act: () => {
+        this.hero.restore();
+        this.respawnPoint = { x: this.campfire.x, y: this.campfire.y + TILE * 1.5 };
+        this.notify('toast.rested');
+      },
+    };
+    return [fire, ...this.sites.interactables(), ...this.chests.interactables()];
+  }
+
+  /** Подсказка при подходе к новой цели. */
+  private updateFocus(): void {
+    const p = { x: this.player.x, y: this.player.y };
+    this.focus = this.player.dead ? null : nearestInteractable(this.interactables(), p);
+    const f = this.focus;
+    const key = f ? (f.key ?? `${f.hint}@${Math.round(f.x)},${Math.round(f.y)}`) : '';
+    if (key && key !== this.focusKey && this.focus) {
+      const touch = this.ctx.input.scheme === 'touch' && this.focus.hint === 'hint.talk';
+      this.notify(touch ? 'hint.talkTouch' : this.focus.hint, this.focus.params);
     }
-    this.notify('hint.action.none');
+    this.focusKey = key;
   }
 
-  private distToFire(): number {
-    return Math.hypot(this.player.x - this.campfire.x, this.player.y - this.campfire.y);
+  /** Кнопка действия: ближайшая цель (житель, сундук, вход, костёр…). */
+  private doAction(): void {
+    const target = nearestInteractable(this.interactables(), { x: this.player.x, y: this.player.y });
+    if (target) target.act();
+    else this.notify('hint.action.none');
   }
 
-  private checkCampfire(): void {
-    const near = !this.player.dead && this.distToFire() <= CAMPFIRE_REACH;
-    if (near && !this.nearFire) this.notify('hint.campfire');
-    this.nearFire = near;
+  private talk(npc: Npc, site: Site): void {
+    npc.faceAndHold({ x: this.player.x, y: this.player.y }, 30);
+    const req: TalkRequest = {
+      npcId: npc.def.id,
+      dialogueId: npc.def.dialogue,
+      site,
+      village: villageName(this.ctx.seed, site),
+    };
+    this.walkTarget = null;
+    this.engage = null;
+    this.events.emit('talk', req);
+  }
+
+  /** Случайное число для выбора реплик. */
+  randInt(n: number): number {
+    return this.rng.int(0, Math.max(0, n - 1));
+  }
+
+  /** Товары торговца деревни. */
+  tradeStock(site: Site): string[] {
+    const trader = [...GAME_DATA.npcs.values()].find((n) => n.role === 'trader');
+    return trader ? stockFor(this.ctx.seed, site.id, trader.stock) : [];
+  }
+
+  buyItem(id: string): void {
+    const def = GAME_DATA.items.get(id);
+    if (!def) return;
+    const r = buy(this.hero, def);
+    this.notify(r === 'ok' ? 'trade.bought' : 'trade.noGold', { name: `item.${id}` });
+  }
+
+  sellItem(id: string): void {
+    const def = GAME_DATA.items.get(id);
+    if (def && sell(this.hero, def) === 'ok') this.notify('trade.sold', { name: `item.${id}` });
+  }
+
+  /** Отдых в трактире: полное здоровье и новая точка возрождения. */
+  innRest(site: Site): void {
+    this.hero.restore();
+    const inn = this.sites.innOf(site);
+    if (inn) this.respawnPoint = inn;
+    this.notify('toast.innRest');
+  }
+
+  /** Сменить тайловый мир: вид, мобы, бой, туман. */
+  private switchWorld(tiles: TileWorld, explored: Explored): void {
+    this.view.destroy();
+    this.view = new WorldView(this, tiles);
+    this.world.tiles = tiles;
+    this.world.explored = explored;
+    this.mobs.setWorld(tiles);
+    this.combat.setWorld(tiles);
+    this.walkTarget = null;
+    this.engage = null;
+    this.focusKey = '';
+    this.ctx.input.reset();
+    this.events.emit('world-changed');
+  }
+
+  private enterDungeon(site: Site): void {
+    const visit = this.dungeons.enter(site, { x: this.player.x, y: this.player.y + TILE });
+    this.sites.clear();
+    this.chests.remove();
+    this.campfire.setVisible(false);
+    this.mobs.spawning = false;
+    this.mobs.despawnFar = false;
+    this.switchWorld(visit.store, new Explored());
+    const p = this.dungeons.startPoint;
+    this.teleport(p.x, p.y);
+    this.dungeons.populate(this.mobs, this.chests);
+    this.afterTeleport();
+    this.notify('toast.dungeonIn');
+  }
+
+  private leaveDungeon(silent = false): void {
+    const back = this.dungeons.leave();
+    if (!back) return;
+    this.chests.remove();
+    this.campfire.setVisible(true);
+    this.mobs.spawning = true;
+    this.mobs.despawnFar = true;
+    this.switchWorld(this.world.store, this.surfaceExplored);
+    this.teleport(back.x, back.y);
+    this.afterTeleport();
+    if (!silent) this.notify('toast.dungeonOut');
+  }
+
+  /** После резкой смены места: камера и чанки без задержки. */
+  private afterTeleport(): void {
+    this.updateCamera();
+    this.view.update(this.cameras.main.worldView, Infinity);
+    this.onTileChanged();
+  }
+
+  get inDungeon(): boolean {
+    return this.dungeons.current !== null;
   }
 
   private onDeath(): void {
@@ -439,6 +611,8 @@ export class GameScene extends Phaser.Scene {
         this.hero.addGold(-lost);
         this.notify('toast.goldLost', { n: lost });
       }
+      // Из подземелья возвращаемся на поверхность, к точке возрождения
+      if (this.dungeons.current) this.leaveDungeon(true);
       this.player.revive(this.respawnPoint.x, this.respawnPoint.y);
       this.player.grantInvuln(1.5);
       this.mobs.clearAround(this.respawnPoint.x, this.respawnPoint.y, 10 * TILE);

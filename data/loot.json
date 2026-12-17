@@ -4,121 +4,546 @@
     "wolf": {
       "gold": [0, 2],
       "drops": [
-        { "item": "hide", "chance": 0.6, "count": [1, 1] },
-        { "item": "meat", "chance": 0.35, "count": [1, 1] }
+        {
+          "item": "hide",
+          "chance": 0.6,
+          "count": [1, 1]
+        },
+        {
+          "item": "meat",
+          "chance": 0.35,
+          "count": [1, 1]
+        }
       ]
     },
     "boar": {
       "gold": [0, 1],
       "drops": [
-        { "item": "meat", "chance": 0.7, "count": [1, 2] },
-        { "item": "hide", "chance": 0.5, "count": [1, 1] }
+        {
+          "item": "meat",
+          "chance": 0.7,
+          "count": [1, 2]
+        },
+        {
+          "item": "hide",
+          "chance": 0.5,
+          "count": [1, 1]
+        }
       ]
     },
     "bandit": {
       "gold": [3, 10],
       "drops": [
-        { "item": "bread", "chance": 0.3, "count": [1, 2] },
-        { "item": "potion_small", "chance": 0.15, "count": [1, 1] },
-        { "item": "arrows", "chance": 0.25, "count": [4, 10] },
-        { "item": "dagger_rusty", "chance": 0.06, "count": [1, 1] },
-        { "item": "bow_short", "chance": 0.05, "count": [1, 1] },
-        { "item": "sword_iron", "chance": 0.04, "count": [1, 1] },
-        { "item": "cap_leather", "chance": 0.05, "count": [1, 1] },
-        { "item": "jerkin_leather", "chance": 0.04, "count": [1, 1] },
-        { "item": "key_iron", "chance": 0.05, "count": [1, 1] }
+        {
+          "item": "bread",
+          "chance": 0.3,
+          "count": [1, 2]
+        },
+        {
+          "item": "potion_small",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "arrows",
+          "chance": 0.25,
+          "count": [4, 10]
+        },
+        {
+          "item": "dagger_rusty",
+          "chance": 0.06,
+          "count": [1, 1]
+        },
+        {
+          "item": "bow_short",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "sword_iron",
+          "chance": 0.04,
+          "count": [1, 1]
+        },
+        {
+          "item": "cap_leather",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "jerkin_leather",
+          "chance": 0.04,
+          "count": [1, 1]
+        },
+        {
+          "item": "key_iron",
+          "chance": 0.05,
+          "count": [1, 1]
+        }
       ]
     },
     "goblin": {
       "gold": [1, 5],
       "drops": [
-        { "item": "herb", "chance": 0.25, "count": [1, 2] },
-        { "item": "bread", "chance": 0.15, "count": [1, 1] },
-        { "item": "axe_wood", "chance": 0.05, "count": [1, 1] },
-        { "item": "hood_cloth", "chance": 0.05, "count": [1, 1] },
-        { "item": "shield_wood", "chance": 0.04, "count": [1, 1] }
+        {
+          "item": "herb",
+          "chance": 0.25,
+          "count": [1, 2]
+        },
+        {
+          "item": "bread",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "axe_wood",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "hood_cloth",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "shield_wood",
+          "chance": 0.04,
+          "count": [1, 1]
+        }
       ]
     },
     "spider": {
       "gold": [0, 2],
       "drops": [
-        { "item": "herb", "chance": 0.3, "count": [1, 2] },
-        { "item": "potion_small", "chance": 0.08, "count": [1, 1] }
+        {
+          "item": "herb",
+          "chance": 0.3,
+          "count": [1, 2]
+        },
+        {
+          "item": "potion_small",
+          "chance": 0.08,
+          "count": [1, 1]
+        }
       ]
     },
     "skeleton": {
       "gold": [2, 6],
       "drops": [
-        { "item": "bone", "chance": 0.7, "count": [1, 2] },
-        { "item": "sword_iron", "chance": 0.05, "count": [1, 1] },
-        { "item": "helm_iron", "chance": 0.04, "count": [1, 1] },
-        { "item": "shield_iron", "chance": 0.03, "count": [1, 1] },
-        { "item": "mace_iron", "chance": 0.03, "count": [1, 1] }
+        {
+          "item": "bone",
+          "chance": 0.7,
+          "count": [1, 2]
+        },
+        {
+          "item": "sword_iron",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "helm_iron",
+          "chance": 0.04,
+          "count": [1, 1]
+        },
+        {
+          "item": "shield_iron",
+          "chance": 0.03,
+          "count": [1, 1]
+        },
+        {
+          "item": "mace_iron",
+          "chance": 0.03,
+          "count": [1, 1]
+        }
       ]
     },
     "skeleton_archer": {
       "gold": [2, 6],
       "drops": [
-        { "item": "bone", "chance": 0.6, "count": [1, 2] },
-        { "item": "arrows", "chance": 0.6, "count": [3, 8] },
-        { "item": "bow_short", "chance": 0.08, "count": [1, 1] },
-        { "item": "crossbow", "chance": 0.02, "count": [1, 1] }
+        {
+          "item": "bone",
+          "chance": 0.6,
+          "count": [1, 2]
+        },
+        {
+          "item": "arrows",
+          "chance": 0.6,
+          "count": [3, 8]
+        },
+        {
+          "item": "bow_short",
+          "chance": 0.08,
+          "count": [1, 1]
+        },
+        {
+          "item": "crossbow",
+          "chance": 0.02,
+          "count": [1, 1]
+        }
       ]
     },
     "orc": {
       "gold": [4, 12],
       "drops": [
-        { "item": "meat", "chance": 0.3, "count": [1, 2] },
-        { "item": "ore_iron", "chance": 0.3, "count": [1, 2] },
-        { "item": "potion_small", "chance": 0.15, "count": [1, 1] },
-        { "item": "mace_iron", "chance": 0.05, "count": [1, 1] },
-        { "item": "mail_iron", "chance": 0.04, "count": [1, 1] },
-        { "item": "boots_iron", "chance": 0.04, "count": [1, 1] },
-        { "item": "spear_hunter", "chance": 0.04, "count": [1, 1] }
+        {
+          "item": "meat",
+          "chance": 0.3,
+          "count": [1, 2]
+        },
+        {
+          "item": "ore_iron",
+          "chance": 0.3,
+          "count": [1, 2]
+        },
+        {
+          "item": "potion_small",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "mace_iron",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "mail_iron",
+          "chance": 0.04,
+          "count": [1, 1]
+        },
+        {
+          "item": "boots_iron",
+          "chance": 0.04,
+          "count": [1, 1]
+        },
+        {
+          "item": "spear_hunter",
+          "chance": 0.04,
+          "count": [1, 1]
+        }
       ]
     },
     "troll": {
       "gold": [10, 30],
       "drops": [
-        { "item": "stone", "chance": 0.8, "count": [2, 4] },
-        { "item": "ore_iron", "chance": 0.6, "count": [1, 3] },
-        { "item": "potion_big", "chance": 0.3, "count": [1, 1] },
-        { "item": "plate_steel", "chance": 0.05, "count": [1, 1] },
-        { "item": "sword_steel", "chance": 0.05, "count": [1, 1] },
-        { "item": "blade_dawn", "chance": 0.01, "count": [1, 1] }
+        {
+          "item": "stone",
+          "chance": 0.8,
+          "count": [2, 4]
+        },
+        {
+          "item": "ore_iron",
+          "chance": 0.6,
+          "count": [1, 3]
+        },
+        {
+          "item": "potion_big",
+          "chance": 0.3,
+          "count": [1, 1]
+        },
+        {
+          "item": "plate_steel",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "sword_steel",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "blade_dawn",
+          "chance": 0.01,
+          "count": [1, 1]
+        }
       ]
     },
     "rotling": {
       "gold": [0, 3],
       "drops": [
-        { "item": "herb", "chance": 0.5, "count": [1, 2] },
-        { "item": "wood", "chance": 0.3, "count": [1, 2] }
+        {
+          "item": "herb",
+          "chance": 0.5,
+          "count": [1, 2]
+        },
+        {
+          "item": "wood",
+          "chance": 0.3,
+          "count": [1, 2]
+        }
       ]
     },
     "toad": {
       "gold": [0, 2],
       "drops": [
-        { "item": "herb", "chance": 0.4, "count": [1, 1] },
-        { "item": "slime_gel", "chance": 0.3, "count": [1, 1] }
+        {
+          "item": "herb",
+          "chance": 0.4,
+          "count": [1, 1]
+        },
+        {
+          "item": "slime_gel",
+          "chance": 0.3,
+          "count": [1, 1]
+        }
       ]
     },
     "drowned": {
       "gold": [2, 8],
       "drops": [
-        { "item": "potion_small", "chance": 0.15, "count": [1, 1] },
-        { "item": "key_iron", "chance": 0.06, "count": [1, 1] },
-        { "item": "boots_leather", "chance": 0.05, "count": [1, 1] },
-        { "item": "staff_fire", "chance": 0.015, "count": [1, 1] }
+        {
+          "item": "potion_small",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "key_iron",
+          "chance": 0.06,
+          "count": [1, 1]
+        },
+        {
+          "item": "boots_leather",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "staff_fire",
+          "chance": 0.015,
+          "count": [1, 1]
+        }
       ]
     },
-    "bat": { "gold": [0, 1], "drops": [{ "item": "hide", "chance": 0.2, "count": [1, 1] }] },
-    "slime": { "gold": [0, 2], "drops": [{ "item": "slime_gel", "chance": 0.7, "count": [1, 2] }] },
+    "bat": {
+      "gold": [0, 1],
+      "drops": [
+        {
+          "item": "hide",
+          "chance": 0.2,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "slime": {
+      "gold": [0, 2],
+      "drops": [
+        {
+          "item": "slime_gel",
+          "chance": 0.7,
+          "count": [1, 2]
+        }
+      ]
+    },
     "cultist": {
       "gold": [5, 14],
       "drops": [
-        { "item": "potion_big", "chance": 0.12, "count": [1, 1] },
-        { "item": "staff_fire", "chance": 0.04, "count": [1, 1] },
-        { "item": "tunic_cloth", "chance": 0.06, "count": [1, 1] }
+        {
+          "item": "potion_big",
+          "chance": 0.12,
+          "count": [1, 1]
+        },
+        {
+          "item": "staff_fire",
+          "chance": 0.04,
+          "count": [1, 1]
+        },
+        {
+          "item": "tunic_cloth",
+          "chance": 0.06,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "boss_slime": {
+      "gold": [30, 55],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [1, 2]
+        },
+        {
+          "item": "slime_gel",
+          "chance": 1,
+          "count": [3, 5]
+        },
+        {
+          "item": "mace_iron",
+          "chance": 0.35,
+          "count": [1, 1]
+        },
+        {
+          "item": "helm_steel",
+          "chance": 0.25,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "boss_cultist": {
+      "gold": [35, 60],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [1, 2]
+        },
+        {
+          "item": "staff_fire",
+          "chance": 0.4,
+          "count": [1, 1]
+        },
+        {
+          "item": "plate_steel",
+          "chance": 0.2,
+          "count": [1, 1]
+        },
+        {
+          "item": "boots_iron",
+          "chance": 0.3,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "chest_small": {
+      "gold": [5, 15],
+      "drops": [
+        {
+          "item": "potion_small",
+          "chance": 0.6,
+          "count": [1, 2]
+        },
+        {
+          "item": "bread",
+          "chance": 0.5,
+          "count": [1, 3]
+        },
+        {
+          "item": "arrows",
+          "chance": 0.4,
+          "count": [5, 10]
+        }
+      ]
+    },
+    "chest_camp": {
+      "gold": [15, 35],
+      "drops": [
+        {
+          "item": "potion_small",
+          "chance": 0.7,
+          "count": [1, 2]
+        },
+        {
+          "item": "arrows",
+          "chance": 0.5,
+          "count": [6, 14]
+        },
+        {
+          "item": "cap_leather",
+          "chance": 0.25,
+          "count": [1, 1]
+        },
+        {
+          "item": "sword_iron",
+          "chance": 0.2,
+          "count": [1, 1]
+        },
+        {
+          "item": "bow_short",
+          "chance": 0.15,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "chest_ruins": {
+      "gold": [15, 30],
+      "drops": [
+        {
+          "item": "potion_small",
+          "chance": 0.6,
+          "count": [1, 2]
+        },
+        {
+          "item": "bone",
+          "chance": 0.6,
+          "count": [1, 3]
+        },
+        {
+          "item": "helm_iron",
+          "chance": 0.2,
+          "count": [1, 1]
+        },
+        {
+          "item": "shield_iron",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "key_iron",
+          "chance": 0.3,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "chest_dungeon": {
+      "gold": [20, 45],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 0.4,
+          "count": [1, 1]
+        },
+        {
+          "item": "potion_small",
+          "chance": 0.7,
+          "count": [1, 2]
+        },
+        {
+          "item": "ore_iron",
+          "chance": 0.5,
+          "count": [1, 3]
+        },
+        {
+          "item": "mail_iron",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "crossbow",
+          "chance": 0.1,
+          "count": [1, 1]
+        },
+        {
+          "item": "sword_steel",
+          "chance": 0.1,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "chest_boss": {
+      "gold": [60, 120],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [2, 3]
+        },
+        {
+          "item": "sword_steel",
+          "chance": 0.3,
+          "count": [1, 1]
+        },
+        {
+          "item": "plate_steel",
+          "chance": 0.15,
+          "count": [1, 1]
+        },
+        {
+          "item": "blade_dawn",
+          "chance": 0.05,
+          "count": [1, 1]
+        },
+        {
+          "item": "shield_iron",
+          "chance": 0.4,
+          "count": [1, 1]
+        }
       ]
     }
   }

@@ -3,6 +3,7 @@ import { Biome, classifyBiome, H, type BiomeId } from './biomes';
 import { CHUNK, CHUNK_AREA, NO_OBJECT, WORLD_TILES, type ChunkData } from './chunk';
 import { SimplexNoise } from './noise';
 import { mix32, randomAt } from './rng';
+import { SitePlan } from './SitePlan';
 
 /** Радиус безопасной поляны вокруг старта (без объектов). */
 export const SPAWN_CLEAR_RADIUS = 7;
@@ -24,6 +25,8 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
  */
 export class WorldGen {
   readonly spawn: { x: number; y: number };
+  /** Деревни, лагеря, подземелья и дороги. */
+  readonly sites: SitePlan;
   private height: SimplexNoise;
   private moisture: SimplexNoise;
   private temperature: SimplexNoise;
@@ -37,6 +40,7 @@ export class WorldGen {
     this.rivers = new SimplexNoise(mix32(seed ^ 0x4004));
     this.detail = new SimplexNoise(mix32(seed ^ 0x5005));
     this.spawn = this.findSpawn();
+    this.sites = new SitePlan(seed, (x, y) => this.terrain(x, y), this.spawn, SPAWN_CLEAR_RADIUS);
   }
 
   /** Характеристики местности в тайле (без объектов). */
@@ -111,7 +115,9 @@ export class WorldGen {
         objects[i] = o;
       }
     }
-    return { cx, cy, ground, objects, biome };
+    const chunk = { cx, cy, ground, objects, biome };
+    this.sites.apply(chunk);
+    return chunk;
   }
 
   /** Старт: ближайшая к центру равнина без воды рядом. Ищем по спирали. */

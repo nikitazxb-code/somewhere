@@ -111,6 +111,11 @@ export class Drops {
     d.shadow.setVisible(false);
   }
 
+  /** Убрать всю добычу с земли (смена мира). */
+  clear(): void {
+    for (const d of this.pool) if (d.active) this.hide(d);
+  }
+
   destroy(): void {
     for (const d of this.pool) {
       d.img.destroy();

@@ -3,7 +3,7 @@ import type { ItemDef } from '../data/types';
 import type { Mob } from '../entities/Mob';
 import type { Player } from '../entities/Player';
 import { normalize, type Vec2 } from '../input/moveVector';
-import type { ChunkStore } from '../world/ChunkStore';
+import type { TileWorld } from '../world/TileWorld';
 import type { Rng } from '../world/rng';
 import { inArc, rollDamage } from './combat';
 import type { Drops } from './Drops';
@@ -40,6 +40,8 @@ export class CombatSystem {
   private rand: () => number;
   /** Колбэк смерти героя. */
   onPlayerDeath: () => void = () => {};
+  /** Моб повержен (до того, как вернулся в пул). */
+  onMobKilled: (m: Mob) => void = () => {};
 
   constructor(
     private hero: HeroState,
@@ -48,11 +50,18 @@ export class CombatSystem {
     private projectiles: Projectiles,
     private drops: Drops,
     private effects: Effects,
-    private store: ChunkStore,
+    private store: TileWorld,
     rng: Rng,
     private notify: Notify,
   ) {
     this.rand = () => rng.next();
+  }
+
+  /** Сменить тайловый мир: снаряды и добыча на земле исчезают. */
+  setWorld(world: TileWorld): void {
+    this.store = world;
+    this.projectiles.clear();
+    this.drops.clear();
   }
 
   /** Центр тела героя. */
@@ -129,7 +138,13 @@ export class CombatSystem {
     const heal = this.hero.perk('healOnKill');
     if (heal > 0) this.hero.heal(heal);
     this.hero.addXp(Math.round(m.def.xp * this.hero.pctMul('xpPct')));
-    const table = GAME_DATA.loot.get(m.def.loot);
+    this.onMobKilled(m);
+    this.dropLoot(m.def.loot, x, y);
+  }
+
+  /** Добыча по таблице лута в точке (смерть моба, сундук). */
+  dropLoot(tableId: string, x: number, y: number): void {
+    const table = GAME_DATA.loot.get(tableId);
     if (!table) return;
     const loot = rollLoot(table, this.rand);
     loot.gold = Math.round(loot.gold * this.hero.pctMul('goldPct'));

@@ -142,6 +142,33 @@ export const PALETTE = {
   uiStick: 0xeee8d5,
   fog: 0x16181a,
   mapPlayer: 0xe8d26a,
+
+  // Постройки и подземелья
+  plaster: 0xcfc0a0,
+  plasterShade: 0xae9f82,
+  roof: 0x8a4e3c,
+  roofDark: 0x6c3a2d,
+  roofLight: 0xa3634d,
+  wood: 0x8a6a48,
+  woodDark: 0x6a4f35,
+  woodLight: 0xa5845c,
+  road: 0x8f7756,
+  roadDark: 0x735f45,
+  tent: 0xb59f78,
+  tentDark: 0x8f7c5c,
+  dungeonFloor: 0x4a4744,
+  dungeonFloorDark: 0x3b3936,
+  dungeonWall: 0x5e5954,
+  dungeonWallDark: 0x45413d,
+  dungeonWallLight: 0x77716a,
+  void: 0x0e0f10,
+  mapVillage: 0xd9a05a,
+  mapSite: 0xb8574a,
+  npcGreen: 0x5f8a5a,
+  npcGreenDark: 0x4a6d46,
+  npcYellow: 0xb89a4e,
+  npcYellowDark: 0x917a3c,
+  apron: 0xd8cfb8,
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;

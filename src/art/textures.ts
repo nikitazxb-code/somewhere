@@ -3,6 +3,7 @@ import { GAME_DATA } from '../data/gameData';
 import {
   drawArrow,
   drawCampfire,
+  drawChest,
   drawDust,
   drawFireball,
   drawPuff,
@@ -31,7 +32,13 @@ export const TEX = {
   spit: 'spit',
   campfire: 'campfire',
   puff: 'puff',
+  chest: 'chest',
 } as const;
+
+/** Текстура жителя по id. */
+export function npcTex(id: string): string {
+  return `npc-${id}`;
+}
 
 /** Текстура моба по id. */
 export function mobTex(id: string): string {
@@ -97,6 +104,13 @@ export function generateTextures(scene: Phaser.Scene): void {
       mobTex(m.id),
       Array.from({ length: MOB_FRAMES }, (_, i) => drawMob(m.sprite, i)),
     );
+  for (const n of GAME_DATA.npcs.values())
+    addStrip(
+      scene,
+      npcTex(n.id),
+      [0, 1].map((i) => drawMob(n.sprite, i)),
+    );
+  addStrip(scene, TEX.chest, [drawChest(false), drawChest(true)]);
   addStrip(scene, TEX.arrow, [drawArrow()]);
   addStrip(scene, TEX.fireball, [0, 1].map(drawFireball));
   addStrip(scene, TEX.spit, [drawSpit()]);
@@ -141,6 +155,7 @@ export function createAnimations(scene: Phaser.Scene): void {
   };
   for (const m of GAME_DATA.mobs.values())
     loop(`${mobTex(m.id)}-walk`, mobTex(m.id), [0, 1], m.sprite.shape === 'bat' ? 10 : 6);
+  for (const n of GAME_DATA.npcs.values()) loop(`${npcTex(n.id)}-walk`, npcTex(n.id), [0, 1], 5);
   loop('fireball', TEX.fireball, [0, 1], 10);
   loop('campfire', TEX.campfire, [0, 1, 2], 7);
   if (!scene.anims.exists('puff'))

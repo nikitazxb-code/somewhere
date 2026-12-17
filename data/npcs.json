@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "npcs": [
+    {
+      "id": "elder",
+      "role": "elder",
+      "dialogue": "elder",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "boneDark",
+          "clothShade": "stoneDark",
+          "accent": "white",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "trader",
+      "role": "trader",
+      "dialogue": "trader",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "npcYellow",
+          "clothShade": "npcYellowDark",
+          "accent": "apron",
+          "eye": "eye"
+        }
+      },
+      "stock": [
+        "potion_small",
+        "potion_big",
+        "bread",
+        "meat",
+        "arrows",
+        "dagger_rusty",
+        "sword_iron",
+        "axe_wood",
+        "spear_hunter",
+        "bow_short",
+        "cap_leather",
+        "jerkin_leather",
+        "boots_leather",
+        "shield_wood",
+        "helm_iron",
+        "mail_iron"
+      ]
+    },
+    {
+      "id": "innkeeper",
+      "role": "innkeeper",
+      "dialogue": "innkeeper",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "apron",
+          "clothShade": "plasterShade",
+          "accent": "woodDark",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "villager_a",
+      "role": "villager",
+      "dialogue": "villager",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "npcGreen",
+          "clothShade": "npcGreenDark",
+          "accent": "hair",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "villager_b",
+      "role": "villager",
+      "dialogue": "villager",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "tunic",
+          "clothShade": "tunicShade",
+          "accent": "hair",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "villager_c",
+      "role": "villager",
+      "dialogue": "villager",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "cloth",
+          "clothShade": "clothDark",
+          "accent": "barkDark",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "villager_d",
+      "role": "villager",
+      "dialogue": "villager",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "leather",
+          "clothShade": "leatherDark",
+          "accent": "hair",
+          "eye": "eye"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "dialogues": {
+    "elder": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.elder.hello1", "dlg.elder.hello2"],
+          "options": [
+            {
+              "text": "dlg.opt.who",
+              "next": "who"
+            },
+            {
+              "text": "dlg.opt.where",
+              "next": "where"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "who": {
+          "text": ["dlg.elder.who"],
+          "options": [
+            {
+              "text": "dlg.opt.back",
+              "next": "hello"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "where": {
+          "text": ["dlg.elder.where"],
+          "options": [
+            {
+              "text": "dlg.opt.back",
+              "next": "hello"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        }
+      }
+    },
+    "trader": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.trader.hello1", "dlg.trader.hello2", "dlg.trader.hello3"],
+          "options": [
+            {
+              "text": "dlg.opt.trade",
+              "action": "trade"
+            },
+            {
+              "text": "dlg.opt.rumor",
+              "next": "rumor"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "rumor": {
+          "text": ["dlg.trader.rumor1", "dlg.trader.rumor2"],
+          "options": [
+            {
+              "text": "dlg.opt.trade",
+              "action": "trade"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        }
+      }
+    },
+    "innkeeper": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.inn.hello1", "dlg.inn.hello2"],
+          "options": [
+            {
+              "text": "dlg.opt.rest",
+              "action": "rest"
+            },
+            {
+              "text": "dlg.opt.rumor",
+              "next": "rumor"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "rumor": {
+          "text": ["dlg.inn.rumor1", "dlg.inn.rumor2"],
+          "options": [
+            {
+              "text": "dlg.opt.rest",
+              "action": "rest"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        }
+      }
+    },
+    "villager": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": [
+            "dlg.villager.1",
+            "dlg.villager.2",
+            "dlg.villager.3",
+            "dlg.villager.4",
+            "dlg.villager.5",
+            "dlg.villager.6"
+          ],
+          "options": [
+            {
+              "text": "dlg.opt.rumor",
+              "next": "rumor"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "rumor": {
+          "text": ["dlg.villager.rumor1", "dlg.villager.rumor2", "dlg.villager.rumor3"],
+          "options": [
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

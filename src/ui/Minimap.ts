@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { PALETTE, type PaletteKey } from '../art/palette';
 import { MINIMAP_COLOR } from '../art/tiles';
 import { CHUNK, NO_OBJECT, tileToChunk, type ChunkData } from '../world/chunk';
-import type { ChunkStore } from '../world/ChunkStore';
+import type { TileWorld } from '../world/TileWorld';
 import type { Explored } from '../world/Explored';
 
 /** Сколько тайлов по стороне показывает мини-карта. */
@@ -26,7 +26,7 @@ export class Minimap {
 
   constructor(
     scene: Phaser.Scene,
-    private store: ChunkStore,
+    private store: TileWorld,
     private explored: Explored,
   ) {
     if (scene.textures.exists(TEX_KEY)) scene.textures.remove(TEX_KEY);
@@ -96,6 +96,12 @@ export class Minimap {
       }
     ctx.putImageData(img, 0, 0);
     this.tex.refresh();
+  }
+
+  /** Другой мир (подземелье) со своим туманом. */
+  setWorld(store: TileWorld, explored: Explored): void {
+    this.store = store;
+    this.explored = explored;
   }
 
   setVisible(v: boolean): void {

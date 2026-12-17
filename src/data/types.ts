@@ -151,6 +151,8 @@ export interface GameData {
   mobs: Map<string, MobDef>;
   loot: Map<string, LootTable>;
   perks: Map<string, PerkDef>;
+  npcs: Map<string, NpcDef>;
+  dialogues: Map<string, Dialogue>;
 }
 
 export const PERK_STATS = [
@@ -175,4 +177,40 @@ export interface PerkDef {
   icon: string;
   maxRank: number;
   effects: Partial<Record<PerkStat, number>>;
+}
+
+export const NPC_ROLES = ['elder', 'trader', 'innkeeper', 'villager'] as const;
+export type NpcRoleId = (typeof NPC_ROLES)[number];
+
+/** Житель: имя в i18n npc.<id>, внешний вид как у гуманоида-моба. */
+export interface NpcDef {
+  id: string;
+  role: NpcRoleId;
+  dialogue: string;
+  sprite: MobSprite;
+  /** Товары торговца (id предметов). */
+  stock: string[];
+}
+
+/** Действия реплик: торговля, отдых в трактире, закрыть разговор. */
+export const DIALOG_ACTIONS = ['trade', 'rest', 'close'] as const;
+export type DialogAction = (typeof DIALOG_ACTIONS)[number];
+
+export interface DialogOption {
+  /** Ключ i18n текста варианта. */
+  text: string;
+  next?: string;
+  action?: DialogAction;
+}
+
+export interface DialogNode {
+  /** Ключи i18n: жителю достаётся одна реплика из списка. */
+  text: string[];
+  options: DialogOption[];
+}
+
+export interface Dialogue {
+  id: string;
+  start: string;
+  nodes: Record<string, DialogNode>;
 }

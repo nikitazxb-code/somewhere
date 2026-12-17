@@ -34,9 +34,38 @@ export const TileId = {
   deadBush: 23,
   boulder: 24,
   snowPine: 25,
+  // Земля построек и подземелий
+  road: 26,
+  plank: 27,
+  cobble: 28,
+  bridge: 29,
+  dungeonFloor: 30,
+  dungeonFloor2: 31,
+  void: 32,
+  // Объекты построек
+  wall: 33,
+  wallWindow: 34,
+  door: 35,
+  roof: 36,
+  roofEdge: 37,
+  fence: 38,
+  well: 39,
+  stall: 40,
+  tent: 41,
+  ruinWall: 42,
+  pillar: 43,
+  towerWall: 44,
+  /** Вход в подземелье (проходим, действие — спуститься). */
+  entrance: 45,
+  /** Лестница наверх в подземелье (проходима, действие — выйти). */
+  stairsUp: 46,
+  dungeonWall: 47,
+  crate: 48,
+  barrel: 49,
+  shrine: 50,
 } as const;
 export type TileIdValue = (typeof TileId)[keyof typeof TileId];
-export const TILE_COUNT = 26;
+export const TILE_COUNT = 51;
 
 /** Тайлы, через которые нельзя пройти. */
 export const BLOCKING_TILES: readonly number[] = [
@@ -49,6 +78,23 @@ export const BLOCKING_TILES: readonly number[] = [
   TileId.rock,
   TileId.boulder,
   TileId.snowPine,
+  TileId.void,
+  TileId.wall,
+  TileId.wallWindow,
+  TileId.door,
+  TileId.roof,
+  TileId.roofEdge,
+  TileId.fence,
+  TileId.well,
+  TileId.stall,
+  TileId.tent,
+  TileId.ruinWall,
+  TileId.pillar,
+  TileId.towerWall,
+  TileId.dungeonWall,
+  TileId.crate,
+  TileId.barrel,
+  TileId.shrine,
 ];
 
 const BLOCKING_SET = new Uint8Array(256);
@@ -83,6 +129,31 @@ export const MINIMAP_COLOR: Record<number, PaletteKey> = {
   [TileId.rock]: 'stoneDark',
   [TileId.boulder]: 'stoneDark',
   [TileId.snowPine]: 'pineDark',
+  [TileId.road]: 'road',
+  [TileId.plank]: 'wood',
+  [TileId.cobble]: 'stone',
+  [TileId.bridge]: 'wood',
+  [TileId.dungeonFloor]: 'dungeonFloor',
+  [TileId.dungeonFloor2]: 'dungeonFloor',
+  [TileId.void]: 'void',
+  [TileId.wall]: 'mapVillage',
+  [TileId.wallWindow]: 'mapVillage',
+  [TileId.door]: 'mapVillage',
+  [TileId.roof]: 'mapVillage',
+  [TileId.roofEdge]: 'mapVillage',
+  [TileId.fence]: 'woodDark',
+  [TileId.well]: 'stoneDark',
+  [TileId.stall]: 'mapVillage',
+  [TileId.tent]: 'mapSite',
+  [TileId.ruinWall]: 'mapSite',
+  [TileId.pillar]: 'mapSite',
+  [TileId.towerWall]: 'mapSite',
+  [TileId.entrance]: 'mapSite',
+  [TileId.stairsUp]: 'mapPlayer',
+  [TileId.dungeonWall]: 'dungeonWallLight',
+  [TileId.crate]: 'wood',
+  [TileId.barrel]: 'wood',
+  [TileId.shrine]: 'mapSite',
 };
 
 function speckle(p: PixelCanvas, rng: Rng, base: PaletteKey, specks: PaletteKey[], count: number): void {
@@ -251,6 +322,177 @@ function drawTile(id: number): PixelCanvas {
         p.rect(x, 14 - h, 1, h, i % 2 ? 'reed' : 'reedDark');
         p.set(x, 13 - h, 'deadWoodDark');
       }
+      break;
+    case TileId.road:
+      speckle(p, rng, 'road', ['roadDark', 'dirt', 'sandDark'], 20);
+      break;
+    case TileId.plank:
+      p.rect(0, 0, TILE, TILE, 'wood');
+      for (let y = 3; y < TILE; y += 4) p.rect(0, y, TILE, 1, 'woodDark');
+      for (let i = 0; i < 4; i++) p.set(rng.int(0, 15), rng.int(0, 15), 'woodLight');
+      break;
+    case TileId.cobble:
+      p.rect(0, 0, TILE, TILE, 'stoneDark');
+      for (let y = 0; y < 4; y++)
+        for (let x = 0; x < 4; x++) {
+          const ox = (y % 2) * 2;
+          p.rect((x * 4 + ox) % TILE, y * 4, 3, 3, rng.next() < 0.5 ? 'stone' : 'stoneLight');
+        }
+      break;
+    case TileId.bridge:
+      waves(p, rng, 'water', 'waterLight', 'waterDeep');
+      p.rect(0, 1, TILE, 14, 'wood');
+      for (let x = 3; x < TILE; x += 4) p.rect(x, 1, 1, 14, 'woodDark');
+      p.rect(0, 1, TILE, 1, 'woodLight');
+      p.rect(0, 14, TILE, 1, 'woodDark');
+      break;
+    case TileId.dungeonFloor:
+      speckle(p, rng, 'dungeonFloor', ['dungeonFloorDark', 'stoneDark'], 18);
+      break;
+    case TileId.dungeonFloor2:
+      p.rect(0, 0, TILE, TILE, 'dungeonFloor');
+      p.rect(0, 7, TILE, 1, 'dungeonFloorDark');
+      p.rect(0, 15, TILE, 1, 'dungeonFloorDark');
+      p.rect(5, 0, 1, 7, 'dungeonFloorDark');
+      p.rect(11, 8, 1, 7, 'dungeonFloorDark');
+      break;
+    case TileId.void:
+      p.rect(0, 0, TILE, TILE, 'void');
+      break;
+    case TileId.wall:
+    case TileId.wallWindow:
+    case TileId.door:
+      // Стена дома: штукатурка, балка сверху и снизу
+      p.rect(0, 0, TILE, TILE, 'plaster');
+      p.rect(0, 0, TILE, 2, 'woodDark');
+      p.rect(0, 14, TILE, 2, 'woodDark');
+      p.rect(0, 2, 1, 12, 'plasterShade');
+      p.rect(15, 2, 1, 12, 'woodDark');
+      if (id === TileId.wallWindow) {
+        p.rect(4, 4, 8, 6, 'woodDark');
+        p.rect(5, 5, 6, 4, 'waterDeep');
+        p.rect(5, 5, 2, 1, 'waterLight');
+        p.rect(8, 5, 1, 4, 'woodDark');
+      }
+      if (id === TileId.door) {
+        p.rect(4, 3, 8, 13, 'woodDark');
+        p.rect(5, 4, 6, 12, 'wood');
+        p.rect(8, 4, 1, 12, 'woodDark');
+        p.set(10, 10, 'gold');
+      }
+      break;
+    case TileId.roof:
+      p.rect(0, 0, TILE, TILE, 'roof');
+      for (let y = 1; y < TILE; y += 4) p.rect(0, y, TILE, 1, 'roofDark');
+      for (let y = 3; y < TILE; y += 4)
+        for (let x = (y >> 2) % 2 ? 0 : 3; x < TILE; x += 6) p.rect(x, y - 2, 1, 2, 'roofDark');
+      p.rect(0, 0, TILE, 1, 'roofLight');
+      break;
+    case TileId.roofEdge:
+      p.rect(0, 0, TILE, TILE, 'roof');
+      for (let y = 1; y < 10; y += 4) p.rect(0, y, TILE, 1, 'roofDark');
+      p.rect(0, 10, TILE, 3, 'roofDark');
+      p.rect(0, 13, TILE, 3, 'outline');
+      break;
+    case TileId.fence:
+      p.rect(0, 6, TILE, 2, 'wood');
+      p.rect(0, 10, TILE, 2, 'wood');
+      p.rect(2, 4, 2, 10, 'woodDark');
+      p.rect(12, 4, 2, 10, 'woodDark');
+      p.outline();
+      break;
+    case TileId.well:
+      p.circle(8, 9, 6, 'stoneDark');
+      p.circle(8, 9, 5, 'stone');
+      p.circle(8, 9, 3, 'waterDeep');
+      p.rect(2, 2, 12, 2, 'woodDark');
+      p.rect(3, 2, 1, 6, 'wood');
+      p.rect(12, 2, 1, 6, 'wood');
+      p.outline();
+      break;
+    case TileId.stall:
+      p.rect(1, 1, 14, 6, 'flowerRed');
+      for (let x = 1; x < 15; x += 4) p.rect(x, 1, 2, 6, 'apron');
+      p.rect(1, 7, 14, 1, 'roofDark');
+      p.rect(2, 9, 12, 5, 'wood');
+      p.rect(2, 9, 12, 1, 'woodLight');
+      p.set(5, 11, 'flowerYellow');
+      p.set(8, 11, 'meat');
+      p.set(11, 11, 'herb');
+      p.outline();
+      break;
+    case TileId.tent:
+      for (let y = 0; y < 12; y++) {
+        const w = 2 + y;
+        p.rect(8 - (w >> 1), 2 + y, w, 1, y % 3 === 0 ? 'tentDark' : 'tent');
+      }
+      p.rect(7, 8, 2, 6, 'outline');
+      p.outline();
+      break;
+    case TileId.ruinWall:
+      p.rect(0, 3, TILE, 12, 'stoneDark');
+      for (let y = 4; y < 15; y += 4)
+        for (let x = (y >> 2) % 2 ? 0 : 4; x < TILE; x += 8) p.rect(x, y, 7, 3, 'stone');
+      p.rect(rng.int(2, 10), 3, 4, 2, 'leaf');
+      p.rect(0, 2, rng.int(5, 11), 1, 'stoneLight');
+      p.outline();
+      break;
+    case TileId.pillar:
+      p.rect(4, 2, 8, 13, 'stone');
+      p.rect(4, 2, 2, 13, 'stoneLight');
+      p.rect(10, 2, 2, 13, 'stoneDark');
+      p.rect(3, 1, 10, 2, 'stoneLight');
+      p.rect(3, 13, 10, 2, 'stoneDark');
+      p.outline();
+      break;
+    case TileId.towerWall:
+      p.rect(0, 0, TILE, TILE, 'stoneDark');
+      for (let y = 0; y < TILE; y += 4)
+        for (let x = (y >> 2) % 2 ? 0 : 4; x < TILE; x += 8) p.rect(x, y, 7, 3, 'stone');
+      p.rect(0, 0, TILE, 1, 'stoneLight');
+      break;
+    case TileId.entrance:
+      // Проём в скале со ступенями вниз
+      p.rect(0, 0, TILE, TILE, 'rockGroundDark');
+      p.rect(2, 2, 12, 14, 'stoneDark');
+      p.rect(3, 3, 10, 13, 'void');
+      for (let y = 7; y < 16; y += 3) p.rect(4, y, 8, 1, 'dungeonWall');
+      p.rect(1, 1, 14, 2, 'stoneLight');
+      break;
+    case TileId.stairsUp:
+      p.rect(0, 0, TILE, TILE, 'dungeonFloor');
+      for (let i = 0; i < 5; i++) p.rect(2, 2 + i * 3, 12, 2, i < 2 ? 'dungeonWallLight' : 'dungeonWall');
+      p.rect(2, 0, 12, 2, 'mapPlayer');
+      break;
+    case TileId.dungeonWall:
+      p.rect(0, 0, TILE, TILE, 'dungeonWallDark');
+      for (let y = 0; y < 10; y += 4)
+        for (let x = (y >> 2) % 2 ? 0 : 4; x < TILE; x += 8) p.rect(x, y, 7, 3, 'dungeonWall');
+      p.rect(0, 0, TILE, 1, 'dungeonWallLight');
+      p.rect(0, 12, TILE, 4, 'outline');
+      break;
+    case TileId.crate:
+      p.rect(2, 3, 12, 12, 'wood');
+      p.rect(2, 3, 12, 2, 'woodLight');
+      p.rect(2, 8, 12, 1, 'woodDark');
+      p.rect(7, 5, 2, 10, 'woodDark');
+      p.outline();
+      break;
+    case TileId.barrel:
+      p.circle(8, 9, 5.5, 'woodDark');
+      p.circle(8, 9, 4.5, 'wood');
+      p.rect(3, 6, 10, 1, 'metalDark');
+      p.rect(3, 11, 10, 1, 'metalDark');
+      p.outline();
+      break;
+    case TileId.shrine:
+      // Каменная стела со светящимся знаком
+      p.rect(3, 12, 10, 3, 'stoneDark');
+      p.rect(5, 2, 6, 11, 'stone');
+      p.rect(5, 2, 2, 11, 'stoneLight');
+      p.rect(7, 5, 2, 4, 'flowerBlue');
+      p.set(7, 4, 'snow');
+      p.outline();
       break;
     case TileId.deadBush:
       for (let i = 0; i < 5; i++) {

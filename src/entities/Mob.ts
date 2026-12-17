@@ -16,6 +16,8 @@ export class Mob extends Phaser.GameObjects.Sprite {
   hp = 1;
   brain: Brain = createBrain({ x: 0, y: 0 });
   packId = 0;
+  /** Метка для систем (например, хранитель подземелья); сбрасывается при спавне. */
+  tag: string | null = null;
   /** Вне радиуса активности: ИИ не считается, спрайт скрыт. */
   asleep = false;
   dead = true;
@@ -58,6 +60,7 @@ export class Mob extends Phaser.GameObjects.Sprite {
   }
 
   spawn(def: MobDef, x: number, y: number, packId: number): void {
+    this.tag = null;
     this.def = def;
     this.hp = def.hp;
     this.packId = packId;
