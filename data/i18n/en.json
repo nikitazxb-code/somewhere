@@ -1,0 +1,10 @@
+{
+  "game.title": "Waking in Eldoria",
+  "hint.keyboard": "WASD or arrows: move · Space: attack · Shift: dodge · E: action",
+  "hint.mouse": "LMB: move · RMB: dodge",
+  "hint.touch": "Left stick: move · right buttons: attack, action, dodge",
+  "hint.action.none": "Nothing nearby",
+  "debug.fps": "FPS",
+  "debug.pos": "Tile",
+  "debug.scheme": "Input"
+}

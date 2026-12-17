@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1d1f21" />
+    <title>Eldoria</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #1d1f21;
+        overscroll-behavior: none;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #game canvas {
+        display: block;
+        image-rendering: pixelated;
+        touch-action: none;
+      }
+      /* Заставка до старта Phaser, без текста */
+      #splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: #1d1f21;
+        z-index: 2;
+        transition: opacity 0.25s;
+      }
+      #splash i {
+        width: 14px;
+        height: 14px;
+        background: #c9a85c;
+        animation: blink 0.9s infinite steps(2);
+      }
+      #splash i:nth-child(2) {
+        animation-delay: 0.3s;
+      }
+      #splash i:nth-child(3) {
+        animation-delay: 0.6s;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      /* Зонд для безопасных зон телефона */
+      #safe-probe {
+        position: fixed;
+        visibility: hidden;
+        pointer-events: none;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="splash"><i></i><i></i><i></i></div>
+    <div id="safe-probe"></div>
+    <div id="game"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
