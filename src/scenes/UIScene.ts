@@ -5,6 +5,7 @@ import { getContext, type GameContext } from '../systems/context';
 import { DEBUG } from '../systems/debug';
 import { t } from '../systems/I18n';
 import { readSafeArea, type Insets } from '../ui/safeArea';
+import { Minimap } from '../ui/Minimap';
 import { TouchControls } from '../ui/TouchControls';
 import type { GameScene } from './GameScene';
 
@@ -15,6 +16,7 @@ const HINT_TIME = 7000;
 export class UIScene extends Phaser.Scene {
   private ctx!: GameContext;
   private controls!: TouchControls;
+  private minimap!: Minimap;
   private hint!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
   private debugText: Phaser.GameObjects.Text | null = null;
@@ -48,6 +50,10 @@ export class UIScene extends Phaser.Scene {
 
     const unsub = hub.schemeChanged.on((s) => this.onScheme(s));
     const game = this.scene.get('Game') as GameScene;
+    this.minimap = new Minimap(this, game.world.store, game.world.explored);
+    const onTile = (tx: number, ty: number) => this.minimap.redraw(tx, ty);
+    game.events.on('player-tile', onTile);
+    this.minimap.redraw(game.world.playerTile.x, game.world.playerTile.y);
     const onToast = (key: string) => this.showToast(t(key));
     game.events.on('toast', onToast);
 
@@ -57,6 +63,7 @@ export class UIScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsub();
       game.events.off('toast', onToast);
+      game.events.off('player-tile', onTile);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
     });
   }
@@ -95,9 +102,20 @@ export class UIScene extends Phaser.Scene {
       left: safeCss.left * d,
     };
 
-    const maxWrapCss = Math.min(560, w / this.unit - 32);
-    for (const txt of [this.hint, this.toast, this.debugText]) if (txt) this.styleText(txt, maxWrapCss);
-    this.hint.setPosition(Math.round(w / 2), Math.round(this.safe.top + 12 * this.unit));
+    const u = this.unit;
+    const mm = this.minimap.layout(w, u, this.safe.top, this.safe.right);
+    const maxWrapCss = Math.min(560, w / u - 32);
+    for (const txt of [this.toast, this.debugText]) if (txt) this.styleText(txt, maxWrapCss);
+    // Подсказка сверху по центру, если помещается между краем и мини-картой, иначе под ней
+    const sideCss = (w - mm.x) / u + 8;
+    const centerWrap = Math.min(560, w / u - 2 * sideCss);
+    if (centerWrap >= 220) {
+      this.styleText(this.hint, centerWrap);
+      this.hint.setPosition(Math.round(w / 2), Math.round(this.safe.top + 12 * u));
+    } else {
+      this.styleText(this.hint, maxWrapCss);
+      this.hint.setPosition(Math.round(w / 2), Math.round(mm.y + mm.size + 12 * u));
+    }
     this.toast.setPosition(Math.round(w / 2), Math.round(h * 0.3));
     this.debugText?.setPosition(
       Math.round(this.safe.left + 8 * this.unit),
@@ -171,7 +189,8 @@ export class UIScene extends Phaser.Scene {
         this.debugText.setText(
           `${t('debug.fps')}: ${Math.round(this.game.loop.actualFps)}\n` +
             `${t('debug.pos')}: ${tile.x}, ${tile.y}\n` +
-            `${t('debug.scheme')}: ${this.ctx.input.scheme}  dpr ${this.ctx.dpr}`,
+            `${t('debug.scheme')}: ${this.ctx.input.scheme}  dpr ${this.ctx.dpr}\n` +
+            `${t('debug.chunks')}: ${game.getLoadedChunkCount()} / ${game.world.store.size}  seed ${this.ctx.seed}`,
         );
       }
     }

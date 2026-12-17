@@ -30,6 +30,29 @@ export const PALETTE = {
   flowerRed: 0xb8574a,
   flowerYellow: 0xd6b84e,
   flowerBlue: 0x7d8fc4,
+  forestFloor: 0x485f35,
+  forestFloorDark: 0x3c5130,
+  hillGrass: 0x6d7f4a,
+  hillGrassDark: 0x5c6c3f,
+  mud: 0x55513a,
+  mudDark: 0x45422f,
+  bog: 0x4b5e50,
+  bogLight: 0x5f7563,
+  waste: 0x9c8a6a,
+  wasteDark: 0x7e6d52,
+  wasteLight: 0xb3a07c,
+  rockGround: 0x77736b,
+  rockGroundDark: 0x625f58,
+  snow: 0xdfe3e0,
+  snowShade: 0xb9c3c6,
+  ford: 0x6a8f9a,
+  pine: 0x35503c,
+  pineDark: 0x263a2c,
+  pineLight: 0x4a6a4f,
+  deadWood: 0x6e5f50,
+  deadWoodDark: 0x54483d,
+  reed: 0x8c8a52,
+  reedDark: 0x6b6a3e,
 
   // Герой
   skin: 0xe0b48e,
@@ -52,6 +75,8 @@ export const PALETTE = {
   uiAccent: 0xc9a85c,
   uiDanger: 0xb8574a,
   uiStick: 0xeee8d5,
+  fog: 0x16181a,
+  mapPlayer: 0xe8d26a,
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;

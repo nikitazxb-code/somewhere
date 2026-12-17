@@ -1,0 +1,63 @@
+import { CHUNK, chunkKey, NO_OBJECT, tileToChunk, WORLD_TILES, type ChunkData } from './chunk';
+import { isBlockingTile, TileId } from '../art/tiles';
+import type { WorldGen } from './WorldGen';
+
+/** Кэш данных чанков с ограничением по количеству (LRU). */
+export class ChunkStore {
+  private cache = new Map<number, ChunkData>();
+
+  constructor(
+    readonly gen: WorldGen,
+    readonly capacity = 160,
+  ) {}
+
+  get size(): number {
+    return this.cache.size;
+  }
+
+  has(cx: number, cy: number): boolean {
+    return this.cache.has(chunkKey(cx, cy));
+  }
+
+  /** Данные чанка; генерирует при отсутствии. */
+  get(cx: number, cy: number): ChunkData {
+    const key = chunkKey(cx, cy);
+    const hit = this.cache.get(key);
+    if (hit) {
+      // Переставляем в конец: самый свежий
+      this.cache.delete(key);
+      this.cache.set(key, hit);
+      return hit;
+    }
+    const data = this.gen.generateChunk(cx, cy);
+    this.cache.set(key, data);
+    while (this.cache.size > this.capacity) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
+    }
+    return data;
+  }
+
+  /** Тайл земли; вне мира — глубокая вода. */
+  groundAt(tx: number, ty: number): number {
+    if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return TileId.deepWater;
+    const c = this.get(tileToChunk(tx), tileToChunk(ty));
+    return c.ground[(ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK)] as number;
+  }
+
+  /** Объект в тайле (id тайла) или -1. */
+  objectAt(tx: number, ty: number): number {
+    if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return -1;
+    const c = this.get(tileToChunk(tx), tileToChunk(ty));
+    const o = c.objects[(ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK)] as number;
+    return o === NO_OBJECT ? -1 : o - 1;
+  }
+
+  isBlocked(tx: number, ty: number): boolean {
+    if (tx < 0 || ty < 0 || tx >= WORLD_TILES || ty >= WORLD_TILES) return true;
+    if (isBlockingTile(this.groundAt(tx, ty))) return true;
+    const o = this.objectAt(tx, ty);
+    return o >= 0 && isBlockingTile(o);
+  }
+}

@@ -6,5 +6,6 @@
   "hint.action.none": "Nothing nearby",
   "debug.fps": "FPS",
   "debug.pos": "Tile",
-  "debug.scheme": "Input"
+  "debug.scheme": "Input",
+  "debug.chunks": "Chunks"
 }

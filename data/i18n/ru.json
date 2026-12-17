@@ -6,5 +6,6 @@
   "hint.action.none": "Рядом ничего нет",
   "debug.fps": "FPS",
   "debug.pos": "Тайл",
-  "debug.scheme": "Ввод"
+  "debug.scheme": "Ввод",
+  "debug.chunks": "Чанки"
 }

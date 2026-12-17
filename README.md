@@ -10,8 +10,16 @@ TypeScript + Vite + Phaser 3 (Arcade Physics). Вся графика рисуе�
 | Этап | Что готово |
 |---|---|
 | 1. Каркас | Vite, TS strict, Phaser, `PlatformService` + `LocalPlatform`, адаптивный экран с учётом DPR, процедурные спрайты, ходьба (клавиатура, мышь, touch) |
+| 2. Процедурный мир | Симплекс-шум, 10 биомов, реки с бродами, мир 4096×4096 чанками 32×32, догрузка с бюджетом 4 мс, мини-карта с туманом войны |
 
-Сейчас мир — временная тестовая поляна 64×64 (`src/world/testField.ts`). На этапе 2 её заменит генерация чанками.
+## Мир
+
+- `WorldGen` (`src/world/WorldGen.ts`): высота, влажность и температура из сидируемого шума → биом (`biomes.ts`) → тайл земли и объект. Чанк строится только из `(seed, cx, cy)`, порядок загрузки не важен.
+- Биомы: глубокая вода, вода, пляж, равнина, лес, густой лес, болото, холмы, горы, снег, пустошь. Реки — узкие «гребни» шума, на них есть броды.
+- Мир 4096×4096 тайлов, у краёв океан. Старт — ближайшая к центру равнина без воды вокруг, с расчищенной поляной.
+- `ChunkStore` — LRU-кэш данных чанков (до 160 штук, ~3 КБ каждый). `WorldView` строит тайлмапы видимых чанков и запас в 1 чанк, выгружает дальше 2 чанков. Генерация с отрисовкой ~0,7 мс на чанк на десктопе.
+- Коллизии свои, по тайловой сетке (`collision.ts`), со скольжением вдоль стен.
+- Туман войны: битовая маска 128 байт на исследованный чанк (`Explored.ts`).
 
 ## Запуск
 
@@ -26,8 +34,8 @@ npm run typecheck
 ```
 
 Параметры адреса (только dev-сборка):
-- `?debug=1` — оверлей FPS, тайл героя, схема ввода; клавиша T телепортирует героя к курсору; `window.__eldoria` даёт доступ к игре и платформе (например `__eldoria.platform.simulatePause()`).
-- `?seed=текст` — seed поляны.
+- `?debug=1` — оверлей FPS, тайл героя, схема ввода, число чанков и seed, границы чанков; T — телепорт к курсору, F — ускорение ×6; `window.__eldoria` даёт доступ к игре и платформе (например `__eldoria.platform.simulatePause()`).
+- `?seed=текст` — seed мира (ввод seed в меню появится вместе с главным меню).
 
 В релизной сборке отладка выключена (`import.meta.env.DEV`).
 
@@ -51,12 +59,12 @@ src/
   main.ts              # вход: платформа, язык, Phaser, ресайз, пауза по событиям платформы
   platform/            # PlatformService, BasePlatform, LocalPlatform, createPlatform
   scenes/              # Boot (генерация текстур), Game (мир, герой, камера), UI (HUD и touch)
-  systems/             # I18n, display (DPR и зум), context, debug
-  world/               # rng (сидируемый PRNG), testField (временная поляна)
+  systems/             # I18n, display (DPR и зум), context, debug, WorldView (отрисовка чанков)
+  world/               # rng, noise, biomes, chunk, WorldGen, ChunkStore, collision, Explored
   entities/            # Player
   input/               # InputHub (общее состояние ввода), moveVector (чистая математика)
   art/                 # palette, PixelCanvas, hero, tiles, effects, icons, textures
-  ui/                  # TouchControls, safeArea
+  ui/                  # TouchControls, Minimap, safeArea
 data/i18n/             # ru.json, en.json
 tests/                 # Vitest
 scripts/check-bundle.mjs
