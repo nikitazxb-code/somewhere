@@ -14,6 +14,7 @@ TypeScript + Vite + Phaser 3 (Arcade Physics). Вся графика рисуе�
 | 3. Бой и мобы | 15 видов мобов (12 на поверхности, 3 для подземелий), ИИ (патруль, преследование, замах, отступление, стаи), 11 видов оружия (ближнее, лук, арбалет, посох), снаряды, лут и автоподбор, костёр, смерть и возрождение, HUD |
 | 4. Инвентарь и уровни | Сумка с экипировкой и сравнением статов, расходники и быстрый слот лечения, опыт и уровни (до 25), 11 перков с рангами, окна для телефона (портрет и ландшафт) |
 | 5. Структуры | Деревни с жителями, дороги A* между деревнями, лагеря разбойников, руины, башни, святилища, входы в подземелья; подземелья (BSP-комнаты, сундуки, мини-босс); диалоги с выбором ответов, торговля, трактир (отдых и точка возрождения) |
+| 6. Квесты и сюжет | Пролог (имя героя, комната в 4:12), наставник Мерлин-Сэйв, три арены осколков и Монолит с тропами от первой деревни, 4 босса по 3 фазы с подсветкой зон удара, 6 типов поручений у старост, журнал, стрелка к цели на HUD и метка на мини-карте, финал с титрами и песочницей |
 
 ## Мир
 
@@ -35,7 +36,17 @@ TypeScript + Vite + Phaser 3 (Arcade Physics). Вся графика рисуе�
 - **Трактир**: «Отдохнуть» полностью лечит и делает трактир точкой возрождения. **Святилище**: полное лечение.
 - **Подземелья** (`world/dungeon.ts`, `DungeonStore.ts`, `systems/Dungeons.ts`): 64×64 тайла, BSP-комнаты и Г-образные коридоры, мобы (летучие мыши, слизни, культисты, скелеты), до трёх сундуков и мини-босс (Король слизней или Вожак культистов) в самой дальней комнате с сундуком. Подземелье — отдельный тайловый мир в той же сцене: вход по E у арки, выход по лестнице. Смерть внизу возвращает на поверхность к точке возрождения.
 - **Изменения мира** (`systems/WorldChanges.ts`): открытые сундуки, побеждённые мини-боссы и посещённые деревни. Сохранение — на этапе 7.
-- Расписание жителей (день на улице, вечер в трактире, ночь дома) появится вместе со сменой дня и ночи на этапе 7. Боссовые локации и Монолит — этап 6.
+- Расписание жителей (день на улице, вечер в трактире, ночь дома) появится вместе со сменой дня и ночи на этапе 7.
+
+## Сюжет, боссы и поручения
+
+- **Пролог** (`scenes/PrologueScene.ts`): имя героя (по умолчанию «Игрок»), ночная комната, «ещё один уровень», вспышка. Касание пропускает сценку. Имя подставляется в реплики как `{name}`.
+- **Основная линия** (`systems/QuestState.ts`, `QuestDirector.ts`): наставник у костра → деревня → три осколка (Древний Энт в лесных руинах, Король Скелетов в крепости, Болотная Королева в затопленном храме) → Лорд Нулл у Монолита → разбить Монолит → финал (`scenes/EndingScene.ts`): пробуждение, титры, «Это конец истории» и «Играть дальше» (песочница).
+- **Размещение** (`world/SitePlan.ts`): арены в 300–900 тайлах от старта (Монолит 450–1000) в подходящих биомах, не ближе 160 тайлов друг к другу. От первой деревни к каждой ведёт тропа A*, через воду она идёт мостом. Тест проверяет на нескольких seed, что тропа проходима и босс достижим.
+- **Боссы** (`systems/BossFight.ts`, чистая логика в `bossLogic.ts`, данные в `data/bosses.json`): 2–3 фазы по доле здоровья; приёмы `slam` (круг вокруг), `target` (круги под героем), `charge` (рывок по полосе), `ring` (веер снарядов), `summon` (призыв). Перед ударом зона подсвечивается на время замаха. Если уйти с арены или погибнуть, бой сбрасывается.
+- **Поручения** (`data/quests.json`, `systems/questBoard.ts`): у каждого старосты одно поручение, выбранное по seed: принести ресурс, убить N врагов, найти пропавшего, отнести письмо, разгромить лагерь, вернуть реликвию из сундука. Цель ищется среди ближайших площадок.
+- **Интерфейс**: строка цели со стрелкой и расстоянием под кнопками HUD, ромб цели на мини-карте, журнал (J или кнопка со свитком; нажатие на строку выбирает, за чем следить), полоса здоровья босса.
+- Полноэкранная карта, главное меню и сохранение прогресса будут на этапе 7.
 
 ## Бой
 
@@ -88,6 +99,7 @@ npm run typecheck
 | Ответ в диалоге | 1–3 | Кнопка ответа | Кнопка ответа |
 | Лечение (быстрый слот) | 1 | Кнопка с зельем под HUD | Кнопка с зельем справа |
 | Сумка | I | Кнопка с мешком под HUD | Кнопка с мешком под HUD |
+| Журнал поручений | J | Кнопка со свитком под HUD | Кнопка со свитком под HUD |
 | Выбор перка | P, затем 1–3 | Звезда под HUD | Звезда под HUD |
 | Закрыть окно | Esc | ✕ | ✕ |
 
@@ -99,8 +111,8 @@ Esc не перехватывается (без `preventDefault`). Пауза п
 src/
   main.ts              # вход: платформа, язык, Phaser, ресайз, пауза по событиям платформы
   platform/            # PlatformService, BasePlatform, LocalPlatform, createPlatform
-  scenes/              # Boot (генерация текстур), Game (мир, герой, камера), UI (HUD и touch)
-  systems/             # SiteManager, Dungeons, Chests, WorldChanges, dialog, trade, interact, I18n, display, context, debug, WorldView, combat (формулы), CombatSystem,
+  scenes/              # Boot (генерация текстур), Prologue, Game (мир, герой, камера), UI (HUD и touch), Ending
+  systems/             # QuestState, QuestDirector, questBoard, BossFight, bossLogic, SiteManager, Dungeons, Chests, WorldChanges, dialog, trade, interact, I18n, display, context, debug, WorldView, combat (формулы), CombatSystem,
                        # HeroState, progression (уровни, перки), MobManager, mobBrain (ИИ), spawnTable,
                        # Projectiles, Drops, Effects, loot
   data/                # types и validate для data/*.json, gameData (загрузка с проверкой)
@@ -110,8 +122,9 @@ src/
   input/               # InputHub (общее состояние ввода), moveVector (чистая математика)
   art/                 # palette, PixelCanvas, hero, tiles, mobs, items, effects, icons, textures
   ui/                  # TouchControls, Minimap, Hud, TopBar, DeathPanel, InventoryPanel, PerkPanel, DialogPanel, TradePanel,
+                       # JournalPanel, QuestTracker, BossBar, room (комната пролога и финала),
                        # inventoryLayout и itemInfo (чистые функции), Button, safeArea
-data/                  # items.json, mobs.json, loot.json, perks.json, npcs.json, dialogues.json, i18n/ru.json, i18n/en.json
+data/                  # items.json, mobs.json, loot.json, perks.json, npcs.json, dialogues.json, bosses.json, quests.json, i18n/ru.json, i18n/en.json
 tests/                 # Vitest
 scripts/check-bundle.mjs
 store/                 # материалы для порталов (не входят в бандл)
@@ -141,9 +154,9 @@ store/                 # материалы для порталов (не вхо
 - поведение: `ai` (`melee` или `ranged` с `projectile` и `keepAway`), `aggro`, `reach`, `cooldown`, `windup` (замах), `flee` (доля здоровья для отступления), `pack` и `packAlert`;
 - где водится: `biomes` (имена из `src/world/biomes.ts`, пустой список — только подземелья) и `weight`;
 - `loot` — id таблицы из `data/loot.json`;
-- `sprite`: `shape` (`beast`, `humanoid`, `spider`, `blob`, `toad`, `bat`), `size` 16 или 24, `weapon`, цвета — ключи `src/art/palette.ts`.
+- `sprite`: `shape` (`beast`, `humanoid`, `spider`, `blob`, `toad`, `bat`, `treant`, `wraith`), `size` 16, 24 или 32, `crown`, `weapon`, цвета — ключи `src/art/palette.ts`.
 
-**Предмет** — запись в `data/items.json`: `kind` (`weapon`, `armor`, `consumable`, `resource`), `rarity`, `value`, `stack`,
+**Предмет** — запись в `data/items.json`: `kind` (`weapon`, `armor`, `consumable`, `resource`, `quest` — не продаётся), `rarity`, `value`, `stack`,
 иконка (`shape` и три цвета палитры) и блок `weapon` / `armor` / `use`. Чтобы предмет выпадал, добавьте его в таблицу в `data/loot.json`.
 
 **Перк** — запись в `data/perks.json`: `id`, `icon` (id предмета, чья картинка показывается), `maxRank` и `effects`.
@@ -151,6 +164,10 @@ store/                 # материалы для порталов (не вхо
 **Житель** — запись в `data/npcs.json`: `role` (`elder`, `trader`, `innkeeper`, `villager`), `dialogue` (id из `data/dialogues.json`), `sprite` (как у моба, обычно `humanoid` с `weapon: none`) и у торговца `stock` (id предметов). Новые селяне сами появятся в деревнях.
 
 **Диалог** — запись в `data/dialogues.json`: `start` и `nodes`; у узла `text` (список ключей i18n, выбирается один) и `options` (1–3 штуки, у каждого `text` и `next` или `action`). В репликах доступна подстановка `{village}`. Валидация проверяет ссылки между узлами.
+
+**Босс** — моб в `data/mobs.json` (обычно `size: 32`, `biomes: []`, `weight: 0`) и запись в `data/bosses.json`: `id`, `mob`, `shard` (`forest`, `wastes`, `swamp` или `null`) и 2–3 фазы. У фазы `hp` (порог доли здоровья, у первой 1), `speed` (множитель) и `attacks`: `kind`, `windup`, `cooldown`, `damage`, `radius`, а также `count` (`target`, `ring`, `summon`), `length` (`charge`), `projectile` (`ring`), `mob` (`summon`). Арену босса задаёт `ARENA_BOSS` в `src/world/siteLayout.ts`.
+
+**Поручение** — запись в `data/quests.json`: `id`, `type` (`fetch`, `kill`, `find`, `deliver`, `clear`, `retrieve`), `count`, `item` (для fetch, deliver, retrieve), `mobs` (для kill) и `reward` (`gold`, `xp`, необязательный `item`). Тексты: `quest.<type>.title|offer|remind` и `journal.side.<type>`.
 
 Названия добавьте в `data/i18n/ru.json` и `en.json` (`mob.<id>`, `item.<id>`, `perk.<id>.name` и `perk.<id>.desc`, `npc.<id>`, ключи реплик): тест проверит, что они есть.
 

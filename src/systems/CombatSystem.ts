@@ -1,5 +1,5 @@
 import { GAME_DATA } from '../data/gameData';
-import type { ItemDef } from '../data/types';
+import type { ItemDef, ProjectileKind } from '../data/types';
 import type { Mob } from '../entities/Mob';
 import type { Player } from '../entities/Player';
 import { normalize, type Vec2 } from '../input/moveVector';
@@ -178,6 +178,11 @@ export class CombatSystem {
     }
     const d = Math.hypot(c.x - m.cx, c.y - m.cy);
     if (d <= m.def.reach + 6) this.damagePlayer(m.def.damage, { x: m.cx, y: m.cy });
+  }
+
+  /** Снаряд врага (боссы). */
+  fireMob(kind: ProjectileKind, from: Vec2, dir: Vec2, speed: number, range: number, power: number): void {
+    this.projectiles.fire('mob', kind, from, dir, speed, range, power);
   }
 
   damagePlayer(power: number, from: Vec2): void {

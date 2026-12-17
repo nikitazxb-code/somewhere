@@ -548,6 +548,137 @@
           "eye": "mobEye"
         }
       }
+    },
+    {
+      "ai": "melee",
+      "aggro": 200,
+      "reach": 20,
+      "cooldown": 1.5,
+      "windup": 0.5,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "id": "boss_ent",
+      "hp": 420,
+      "damage": 16,
+      "armor": 3,
+      "speed": 34,
+      "xp": 220,
+      "loot": "boss_ent",
+      "sprite": {
+        "shape": "treant",
+        "size": 32,
+        "weapon": "none",
+        "colors": {
+          "main": "bark",
+          "shade": "barkDark",
+          "cloth": "leaf",
+          "clothShade": "leafDark",
+          "accent": "leafLight",
+          "eye": "fireLight"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "aggro": 200,
+      "reach": 20,
+      "cooldown": 1.5,
+      "windup": 0.5,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "id": "boss_skeleton_king",
+      "hp": 520,
+      "damage": 18,
+      "armor": 5,
+      "speed": 42,
+      "xp": 260,
+      "loot": "boss_king",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 32,
+        "weapon": "sword",
+        "crown": true,
+        "colors": {
+          "main": "bone",
+          "shade": "boneDark",
+          "cloth": "robe",
+          "clothShade": "robeDark",
+          "accent": "metal",
+          "eye": "mobEye"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "aggro": 200,
+      "reach": 20,
+      "cooldown": 1.5,
+      "windup": 0.5,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "id": "boss_swamp_queen",
+      "hp": 560,
+      "damage": 17,
+      "armor": 4,
+      "speed": 40,
+      "xp": 280,
+      "loot": "boss_queen",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 32,
+        "weapon": "staff",
+        "crown": true,
+        "colors": {
+          "main": "drowned",
+          "shade": "drownedDark",
+          "cloth": "toad",
+          "clothShade": "toadDark",
+          "accent": "shardSwamp",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "aggro": 200,
+      "reach": 20,
+      "cooldown": 1.5,
+      "windup": 0.5,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "id": "boss_lord_null",
+      "hp": 900,
+      "damage": 20,
+      "armor": 6,
+      "speed": 46,
+      "xp": 500,
+      "loot": "boss_null",
+      "sprite": {
+        "shape": "wraith",
+        "size": 32,
+        "weapon": "none",
+        "crown": true,
+        "colors": {
+          "main": "void",
+          "shade": "nullDark",
+          "cloth": "nullMid",
+          "clothShade": "nullDark",
+          "accent": "nullGlow",
+          "eye": "nullGlow"
+        }
+      }
     }
   ]
 }

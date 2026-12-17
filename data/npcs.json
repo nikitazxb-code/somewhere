@@ -144,6 +144,42 @@
           "eye": "eye"
         }
       }
+    },
+    {
+      "id": "mentor",
+      "role": "mentor",
+      "dialogue": "mentor",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "staff",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "flowerBlue",
+          "clothShade": "robeDark",
+          "accent": "nullGlow",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "id": "lost",
+      "role": "lost",
+      "dialogue": "lost",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "npcYellow",
+          "clothShade": "npcYellowDark",
+          "accent": "hair",
+          "eye": "eye"
+        }
+      }
     }
   ]
 }

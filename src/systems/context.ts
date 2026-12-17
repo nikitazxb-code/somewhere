@@ -11,6 +11,8 @@ export interface GameContext {
   /** Пользовательский множитель интерфейса (настройки, позже). */
   uiScale: number;
   seed: number;
+  /** Имя героя (пролог), подставляется в реплики. */
+  heroName: string;
 }
 
 const KEY = 'ctx';

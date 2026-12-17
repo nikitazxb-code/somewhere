@@ -1,7 +1,15 @@
 import { PixelCanvas } from './PixelCanvas';
 
-export type IconName = 'attack' | 'action' | 'dodge' | 'bag' | 'star' | 'close';
-export const ICON_NAMES: readonly IconName[] = ['attack', 'action', 'dodge', 'bag', 'star', 'close'];
+export type IconName = 'attack' | 'action' | 'dodge' | 'bag' | 'star' | 'close' | 'scroll';
+export const ICON_NAMES: readonly IconName[] = [
+  'attack',
+  'action',
+  'dodge',
+  'bag',
+  'star',
+  'close',
+  'scroll',
+];
 
 /** Иконки кнопок 16×16, без текста. */
 export function drawIcon(name: IconName): PixelCanvas {
@@ -60,6 +68,14 @@ export function drawIcon(name: IconName): PixelCanvas {
       p.rect(3, 13, 2, 1, 'gold');
       p.rect(11, 13, 2, 1, 'gold');
       p.rect(7, 5, 2, 4, 'fireLight');
+      break;
+    case 'scroll':
+      // Свиток журнала поручений
+      p.rect(3, 3, 10, 10, 'plaster');
+      p.rect(2, 2, 12, 2, 'woodLight');
+      p.rect(2, 12, 12, 2, 'woodLight');
+      for (const y of [6, 8, 10]) p.rect(5, y, 6, 1, 'woodDark');
+      p.rect(10, 4, 2, 2, 'uiDanger');
       break;
     case 'close':
       // Крестик

@@ -4,6 +4,7 @@ import {
   drawArrow,
   drawCampfire,
   drawChest,
+  drawMonolith,
   drawDust,
   drawFireball,
   drawPuff,
@@ -33,6 +34,7 @@ export const TEX = {
   campfire: 'campfire',
   puff: 'puff',
   chest: 'chest',
+  monolith: 'monolith',
 } as const;
 
 /** Текстура жителя по id. */
@@ -111,6 +113,7 @@ export function generateTextures(scene: Phaser.Scene): void {
       [0, 1].map((i) => drawMob(n.sprite, i)),
     );
   addStrip(scene, TEX.chest, [drawChest(false), drawChest(true)]);
+  addStrip(scene, TEX.monolith, [drawMonolith(false), drawMonolith(true)]);
   addStrip(scene, TEX.arrow, [drawArrow()]);
   addStrip(scene, TEX.fireball, [0, 1].map(drawFireball));
   addStrip(scene, TEX.spit, [drawSpit()]);

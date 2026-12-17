@@ -2,7 +2,18 @@
 import { TileId } from '../art/tiles';
 import { hashCoords, Rng } from './rng';
 
-export const SITE_KINDS = ['village', 'camp', 'ruins', 'tower', 'shrine', 'dungeon'] as const;
+export const SITE_KINDS = [
+  'village',
+  'camp',
+  'ruins',
+  'tower',
+  'shrine',
+  'dungeon',
+  'boss_forest',
+  'boss_wastes',
+  'boss_swamp',
+  'monolith',
+] as const;
 export type SiteKind = (typeof SITE_KINDS)[number];
 
 /** Радиус площадки в тайлах: в нём убираются деревья и не проходят дороги. */
@@ -13,6 +24,22 @@ export const SITE_RADIUS: Record<SiteKind, number> = {
   tower: 5,
   shrine: 3,
   dungeon: 4,
+  boss_forest: 12,
+  boss_wastes: 12,
+  boss_swamp: 12,
+  monolith: 11,
+};
+
+/** Сюжетные площадки: арены боссов с осколками и Монолит. */
+export const QUEST_KINDS = ['boss_forest', 'boss_wastes', 'boss_swamp', 'monolith'] as const;
+export type QuestKind = (typeof QUEST_KINDS)[number];
+
+/** Босс каждой сюжетной площадки (id из data/bosses.json). */
+export const ARENA_BOSS: Record<QuestKind, string> = {
+  boss_forest: 'ent',
+  boss_wastes: 'skeleton_king',
+  boss_swamp: 'swamp_queen',
+  monolith: 'lord_null',
 };
 
 export interface Site {
@@ -52,10 +79,25 @@ export interface SiteLayout {
   entrance: Point | null;
   shrine: Point | null;
   inn: Point | null;
+  /** Арена: где появляется босс. */
+  boss: (Point & { id: string }) | null;
+  /** Монолит (финал). */
+  monolith: Point | null;
 }
 
 function emptyLayout(): SiteLayout {
-  return { cells: [], npcs: [], chests: [], guards: [], fires: [], entrance: null, shrine: null, inn: null };
+  return {
+    cells: [],
+    npcs: [],
+    chests: [],
+    guards: [],
+    fires: [],
+    entrance: null,
+    shrine: null,
+    inn: null,
+    boss: null,
+    monolith: null,
+  };
 }
 
 /** Генератор планировки площадки (не зависит от порядка загрузки чанков). */
@@ -78,6 +120,14 @@ export function layoutSite(seed: number, site: Site): SiteLayout {
       return shrine(site);
     case 'dungeon':
       return dungeonEntrance(site);
+    case 'boss_forest':
+      return forestRuins(site, rng);
+    case 'boss_wastes':
+      return fortress(site, rng);
+    case 'boss_swamp':
+      return swampTemple(site, rng);
+    case 'monolith':
+      return monolith(site, rng);
   }
 }
 
@@ -280,5 +330,96 @@ function dungeonEntrance(site: Site): SiteLayout {
   s.object(0, 0, TileId.entrance);
   for (let x = -1; x <= 1; x++) s.ground(x, 1, TileId.cobble);
   s.out.entrance = s.at(0, 0);
+  return s.out;
+}
+
+/** Арена: расчищенный круг, босс в центре. */
+function arena(site: Site, kind: QuestKind): Stamp {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  s.out.boss = { ...s.at(0, -2), id: ARENA_BOSS[kind] };
+  return s;
+}
+
+/** Осколок Леса: заросшие руины, обломки стен по кругу. */
+function forestRuins(site: Site, rng: Rng): SiteLayout {
+  const s = arena(site, 'boss_forest');
+  for (let y = -9; y <= 9; y++)
+    for (let x = -9; x <= 9; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= 8 && rng.next() < 0.55) s.ground(x, y, TileId.cobble);
+      else if (d <= 9) s.ground(x, y, TileId.forestFloor);
+    }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const x = Math.round(Math.cos(a) * 9);
+    const y = Math.round(Math.sin(a) * 9);
+    // Вход с юга, остальное — обломки с промежутками
+    if (y >= 8 && Math.abs(x) <= 2) continue;
+    if (i % 4 === 0) s.object(x, y, TileId.pillar);
+    else if (rng.next() < 0.6) s.object(x, y, TileId.ruinWall);
+  }
+  return s.out;
+}
+
+/** Осколок Пустоши: крепость, стены кольцом и ворота на юге. */
+function fortress(site: Site, rng: Rng): SiteLayout {
+  const s = arena(site, 'boss_wastes');
+  for (let y = -9; y <= 9; y++)
+    for (let x = -9; x <= 9; x++) {
+      const edge = Math.max(Math.abs(x), Math.abs(y));
+      if (edge < 9) s.ground(x, y, rng.next() < 0.15 ? TileId.rockGround : TileId.cobble);
+      else if (!(y === 9 && Math.abs(x) <= 1)) s.object(x, y, TileId.towerWall);
+      else s.ground(x, y, TileId.cobble);
+    }
+  for (const [x, y] of [
+    [-6, -6],
+    [6, -6],
+    [-6, 5],
+    [6, 5],
+  ] as const)
+    s.object(x, y, TileId.pillar);
+  s.out.fires.push(s.at(-3, 10), s.at(3, 10));
+  return s.out;
+}
+
+/** Осколок Болота: затопленный храм, вода вокруг и мостки к центру. */
+function swampTemple(site: Site, rng: Rng): SiteLayout {
+  const s = arena(site, 'boss_swamp');
+  for (let y = -11; y <= 11; y++)
+    for (let x = -11; x <= 11; x++) {
+      const d = Math.hypot(x, y);
+      if (d > 11) continue;
+      if (d <= 7) s.ground(x, y, rng.next() < 0.2 ? TileId.swampGround : TileId.cobble);
+      else if (Math.abs(x) <= 1 || Math.abs(y) <= 1) s.ground(x, y, TileId.plank);
+      else s.ground(x, y, TileId.bogWater);
+    }
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    s.object(Math.round(Math.cos(a) * 6), Math.round(Math.sin(a) * 6), TileId.pillar);
+  }
+  return s.out;
+}
+
+/** Монолит на вершине: каменная площадка, колонны по кругу. */
+function monolith(site: Site, rng: Rng): SiteLayout {
+  const s = arena(site, 'monolith');
+  for (let y = -9; y <= 9; y++)
+    for (let x = -9; x <= 9; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= 9) s.ground(x, y, d <= 7 || rng.next() < 0.5 ? TileId.cobble : TileId.rockGround);
+    }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const x = Math.round(Math.cos(a) * 8);
+    const y = Math.round(Math.sin(a) * 8);
+    if (y > 6) continue;
+    s.object(x, y, TileId.pillar);
+  }
+  // Сам Монолит: 2 тайла основания непроходимы, картинка — отдельный спрайт
+  s.object(0, -6, TileId.monolithBase);
+  s.object(-1, -6, TileId.monolithBase);
+  s.out.monolith = s.at(0, -5);
+  s.out.boss = { ...s.at(0, 0), id: ARENA_BOSS.monolith };
   return s.out;
 }

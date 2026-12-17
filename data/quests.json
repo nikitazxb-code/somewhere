@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "quests": [
+    {
+      "id": "q_hides",
+      "type": "fetch",
+      "item": "hide",
+      "count": 3,
+      "reward": {
+        "gold": 45,
+        "xp": 40,
+        "item": "potion_small"
+      }
+    },
+    {
+      "id": "q_hunt",
+      "type": "kill",
+      "mobs": ["wolf", "boar", "goblin", "spider", "bandit", "skeleton", "orc", "rotling", "toad"],
+      "count": 6,
+      "reward": {
+        "gold": 50,
+        "xp": 60
+      }
+    },
+    {
+      "id": "q_missing",
+      "type": "find",
+      "count": 1,
+      "reward": {
+        "gold": 60,
+        "xp": 70,
+        "item": "potion_big"
+      }
+    },
+    {
+      "id": "q_letter",
+      "type": "deliver",
+      "item": "letter",
+      "count": 1,
+      "reward": {
+        "gold": 40,
+        "xp": 50
+      }
+    },
+    {
+      "id": "q_camp",
+      "type": "clear",
+      "count": 3,
+      "reward": {
+        "gold": 80,
+        "xp": 90,
+        "item": "shield_iron"
+      }
+    },
+    {
+      "id": "q_ring",
+      "type": "retrieve",
+      "item": "lost_ring",
+      "count": 1,
+      "reward": {
+        "gold": 70,
+        "xp": 70,
+        "item": "boots_iron"
+      }
+    }
+  ]
+}

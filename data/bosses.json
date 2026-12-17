@@ -1,0 +1,364 @@
+{
+  "version": 1,
+  "bosses": [
+    {
+      "id": "ent",
+      "mob": "boss_ent",
+      "shard": "forest",
+      "phases": [
+        {
+          "hp": 1,
+          "speed": 1,
+          "attacks": [
+            {
+              "kind": "slam",
+              "windup": 1,
+              "cooldown": 1.4,
+              "damage": 18,
+              "radius": 44
+            },
+            {
+              "kind": "target",
+              "windup": 1.1,
+              "cooldown": 1.2,
+              "damage": 14,
+              "radius": 22,
+              "count": 1
+            }
+          ]
+        },
+        {
+          "hp": 0.66,
+          "speed": 1.1,
+          "attacks": [
+            {
+              "kind": "slam",
+              "windup": 0.9,
+              "cooldown": 1.2,
+              "damage": 18,
+              "radius": 48
+            },
+            {
+              "kind": "target",
+              "windup": 1,
+              "cooldown": 1.2,
+              "damage": 14,
+              "radius": 22,
+              "count": 3
+            },
+            {
+              "kind": "summon",
+              "windup": 1,
+              "cooldown": 2,
+              "count": 2,
+              "mob": "spider"
+            }
+          ]
+        },
+        {
+          "hp": 0.33,
+          "speed": 1.25,
+          "attacks": [
+            {
+              "kind": "target",
+              "windup": 0.9,
+              "cooldown": 1,
+              "damage": 15,
+              "radius": 24,
+              "count": 4
+            },
+            {
+              "kind": "ring",
+              "windup": 0.8,
+              "cooldown": 1.3,
+              "damage": 12,
+              "count": 10,
+              "projectile": "spit"
+            },
+            {
+              "kind": "slam",
+              "windup": 0.8,
+              "cooldown": 1.1,
+              "damage": 20,
+              "radius": 52
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skeleton_king",
+      "mob": "boss_skeleton_king",
+      "shard": "wastes",
+      "phases": [
+        {
+          "hp": 1,
+          "speed": 1,
+          "attacks": [
+            {
+              "kind": "charge",
+              "windup": 0.9,
+              "cooldown": 1.5,
+              "damage": 20,
+              "radius": 16,
+              "length": 140
+            },
+            {
+              "kind": "slam",
+              "windup": 0.9,
+              "cooldown": 1.3,
+              "damage": 18,
+              "radius": 40
+            }
+          ]
+        },
+        {
+          "hp": 0.6,
+          "speed": 1.15,
+          "attacks": [
+            {
+              "kind": "charge",
+              "windup": 0.8,
+              "cooldown": 1.3,
+              "damage": 20,
+              "radius": 16,
+              "length": 160
+            },
+            {
+              "kind": "ring",
+              "windup": 0.8,
+              "cooldown": 1.4,
+              "damage": 13,
+              "count": 10,
+              "projectile": "arrow"
+            },
+            {
+              "kind": "summon",
+              "windup": 1,
+              "cooldown": 2.2,
+              "count": 2,
+              "mob": "skeleton"
+            }
+          ]
+        },
+        {
+          "hp": 0.3,
+          "speed": 1.3,
+          "attacks": [
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "cooldown": 1,
+              "damage": 22,
+              "radius": 18,
+              "length": 180
+            },
+            {
+              "kind": "ring",
+              "windup": 0.7,
+              "cooldown": 1.2,
+              "damage": 14,
+              "count": 14,
+              "projectile": "arrow"
+            },
+            {
+              "kind": "slam",
+              "windup": 0.7,
+              "cooldown": 1,
+              "damage": 20,
+              "radius": 46
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swamp_queen",
+      "mob": "boss_swamp_queen",
+      "shard": "swamp",
+      "phases": [
+        {
+          "hp": 1,
+          "speed": 1,
+          "attacks": [
+            {
+              "kind": "ring",
+              "windup": 0.9,
+              "cooldown": 1.4,
+              "damage": 13,
+              "count": 8,
+              "projectile": "spit"
+            },
+            {
+              "kind": "target",
+              "windup": 1.1,
+              "cooldown": 1.3,
+              "damage": 15,
+              "radius": 26,
+              "count": 2
+            }
+          ]
+        },
+        {
+          "hp": 0.6,
+          "speed": 1.1,
+          "attacks": [
+            {
+              "kind": "target",
+              "windup": 1,
+              "cooldown": 1.2,
+              "damage": 15,
+              "radius": 26,
+              "count": 3
+            },
+            {
+              "kind": "summon",
+              "windup": 1,
+              "cooldown": 2.2,
+              "count": 2,
+              "mob": "toad"
+            },
+            {
+              "kind": "ring",
+              "windup": 0.8,
+              "cooldown": 1.3,
+              "damage": 13,
+              "count": 12,
+              "projectile": "spit"
+            }
+          ]
+        },
+        {
+          "hp": 0.3,
+          "speed": 1.25,
+          "attacks": [
+            {
+              "kind": "target",
+              "windup": 0.9,
+              "cooldown": 1,
+              "damage": 16,
+              "radius": 28,
+              "count": 5
+            },
+            {
+              "kind": "slam",
+              "windup": 0.8,
+              "cooldown": 1.1,
+              "damage": 20,
+              "radius": 50
+            },
+            {
+              "kind": "summon",
+              "windup": 1,
+              "cooldown": 2.4,
+              "count": 2,
+              "mob": "drowned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lord_null",
+      "mob": "boss_lord_null",
+      "shard": null,
+      "phases": [
+        {
+          "hp": 1,
+          "speed": 1,
+          "attacks": [
+            {
+              "kind": "ring",
+              "windup": 0.9,
+              "cooldown": 1.3,
+              "damage": 15,
+              "count": 10,
+              "projectile": "fireball"
+            },
+            {
+              "kind": "target",
+              "windup": 1,
+              "cooldown": 1.2,
+              "damage": 16,
+              "radius": 26,
+              "count": 3
+            },
+            {
+              "kind": "charge",
+              "windup": 0.9,
+              "cooldown": 1.4,
+              "damage": 20,
+              "radius": 18,
+              "length": 160
+            }
+          ]
+        },
+        {
+          "hp": 0.66,
+          "speed": 1.15,
+          "attacks": [
+            {
+              "kind": "summon",
+              "windup": 1,
+              "cooldown": 2,
+              "count": 2,
+              "mob": "cultist"
+            },
+            {
+              "kind": "ring",
+              "windup": 0.8,
+              "cooldown": 1.2,
+              "damage": 15,
+              "count": 14,
+              "projectile": "fireball"
+            },
+            {
+              "kind": "slam",
+              "windup": 0.8,
+              "cooldown": 1.2,
+              "damage": 22,
+              "radius": 52
+            }
+          ]
+        },
+        {
+          "hp": 0.33,
+          "speed": 1.3,
+          "attacks": [
+            {
+              "kind": "target",
+              "windup": 0.8,
+              "cooldown": 0.9,
+              "damage": 17,
+              "radius": 28,
+              "count": 5
+            },
+            {
+              "kind": "charge",
+              "windup": 0.7,
+              "cooldown": 1,
+              "damage": 22,
+              "radius": 20,
+              "length": 200
+            },
+            {
+              "kind": "ring",
+              "windup": 0.7,
+              "cooldown": 1.1,
+              "damage": 16,
+              "count": 16,
+              "projectile": "fireball"
+            },
+            {
+              "kind": "summon",
+              "windup": 1,
+              "cooldown": 2.5,
+              "count": 2,
+              "mob": "bat"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

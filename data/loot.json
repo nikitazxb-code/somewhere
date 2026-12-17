@@ -545,6 +545,86 @@
           "count": [1, 1]
         }
       ]
+    },
+    "boss_ent": {
+      "gold": [80, 120],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [2, 3]
+        },
+        {
+          "item": "bow_short",
+          "chance": 0.3,
+          "count": [1, 1]
+        },
+        {
+          "item": "jerkin_leather",
+          "chance": 0.5,
+          "count": [1, 1]
+        },
+        {
+          "item": "wood",
+          "chance": 1,
+          "count": [3, 6]
+        }
+      ]
+    },
+    "boss_king": {
+      "gold": [100, 150],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [2, 3]
+        },
+        {
+          "item": "sword_steel",
+          "chance": 0.5,
+          "count": [1, 1]
+        },
+        {
+          "item": "helm_steel",
+          "chance": 0.4,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "boss_queen": {
+      "gold": [110, 160],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [2, 3]
+        },
+        {
+          "item": "staff_fire",
+          "chance": 0.4,
+          "count": [1, 1]
+        },
+        {
+          "item": "plate_steel",
+          "chance": 0.3,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "boss_null": {
+      "gold": [200, 300],
+      "drops": [
+        {
+          "item": "blade_dawn",
+          "chance": 1,
+          "count": [1, 1]
+        },
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [2, 3]
+        }
+      ]
     }
   }
 }

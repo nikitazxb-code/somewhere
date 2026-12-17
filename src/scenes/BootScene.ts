@@ -11,8 +11,7 @@ export class BootScene extends Phaser.Scene {
     generateTextures(this);
     createAnimations(this);
     hideSplash();
-    this.scene.start('Game');
-    this.scene.launch('UI');
+    this.scene.start('Prologue');
   }
 }
 

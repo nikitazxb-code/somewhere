@@ -10,6 +10,9 @@ import {
   MOB_WEAPONS,
   PERK_STATS,
   NPC_ROLES,
+  BOSS_ATTACKS,
+  SHARDS,
+  QUEST_TYPES,
   DIALOG_ACTIONS,
   PROJECTILE_KINDS,
   RARITIES,
@@ -24,6 +27,8 @@ import {
   type NpcDef,
   type Dialogue,
   type DialogNode,
+  type BossDef,
+  type QuestDef,
   type PerkDef,
   type WeaponStats,
 } from './types';
@@ -168,10 +173,11 @@ function parseSprite(v: unknown, p: string): MobSprite {
   const main = color(c.main, `${p}.colors.main`);
   const shade = color(c.shade, `${p}.colors.shade`);
   const size = int(sp.size, `${p}.size`);
-  if (size !== 16 && size !== 24) fail(`${p}.size`, 'размер 16 или 24');
+  if (size !== 16 && size !== 24 && size !== 32) fail(`${p}.size`, 'размер 16, 24 или 32');
   return {
     shape: oneOf(sp.shape, MOB_SHAPES, `${p}.shape`),
     size,
+    crown: sp.crown === undefined ? false : bool(sp.crown, `${p}.crown`),
     weapon: oneOf(sp.weapon, MOB_WEAPONS, `${p}.weapon`),
     colors: {
       main,
@@ -336,6 +342,80 @@ export function parseDialogues(raw: unknown): Map<string, Dialogue> {
   return out;
 }
 
+export function parseBosses(raw: unknown): Map<string, BossDef> {
+  const root = obj(raw, 'bosses');
+  version(root, 'bosses');
+  const out = new Map<string, BossDef>();
+  arr(root.bosses, 'bosses.bosses').forEach((v, i) => {
+    const o = obj(v, `bosses[${i}]`);
+    const id = str(o.id, `bosses[${i}].id`);
+    const p = `bosses.${id}`;
+    const phases = arr(o.phases, `${p}.phases`).map((pv, j) => {
+      const pp = `${p}.phases[${j}]`;
+      const ph = obj(pv, pp);
+      return {
+        hp: num(ph.hp, `${pp}.hp`, 0, 1),
+        speed: num(ph.speed, `${pp}.speed`, 0.1, 4),
+        attacks: arr(ph.attacks, `${pp}.attacks`).map((av, k) => {
+          const ap = `${pp}.attacks[${k}]`;
+          const a = obj(av, ap);
+          const atk: BossDef['phases'][number]['attacks'][number] = {
+            kind: oneOf(a.kind, BOSS_ATTACKS, `${ap}.kind`),
+            windup: num(a.windup, `${ap}.windup`, 0.2, 4),
+            cooldown: num(a.cooldown, `${ap}.cooldown`, 0.2, 10),
+            damage: a.damage === undefined ? 0 : int(a.damage, `${ap}.damage`, 0),
+            radius: a.radius === undefined ? 24 : num(a.radius, `${ap}.radius`, 4, 200),
+            count: a.count === undefined ? 1 : int(a.count, `${ap}.count`, 1),
+            length: a.length === undefined ? 0 : num(a.length, `${ap}.length`, 0, 400),
+          };
+          if (a.projectile !== undefined)
+            atk.projectile = oneOf(a.projectile, PROJECTILE_KINDS, `${ap}.projectile`);
+          if (a.mob !== undefined) atk.mob = str(a.mob, `${ap}.mob`);
+          if (atk.kind === 'ring' && !atk.projectile) fail(ap, 'веер без projectile');
+          if (atk.kind === 'summon' && !atk.mob) fail(ap, 'призыв без mob');
+          if (atk.kind === 'charge' && atk.length <= 0) fail(ap, 'рывку нужна length');
+          return atk;
+        }),
+      };
+    });
+    if (phases.length < 2 || phases.length > 3) fail(`${p}.phases`, 'у босса 2–3 фазы');
+    if (phases[0]?.hp !== 1) fail(`${p}.phases[0].hp`, 'первая фаза с полного здоровья (1)');
+    out.set(id, {
+      id,
+      mob: str(o.mob, `${p}.mob`),
+      shard: o.shard === null ? null : oneOf(o.shard, SHARDS, `${p}.shard`),
+      phases,
+    });
+  });
+  return out;
+}
+
+export function parseQuests(raw: unknown): Map<string, QuestDef> {
+  const root = obj(raw, 'quests');
+  version(root, 'quests');
+  const out = new Map<string, QuestDef>();
+  arr(root.quests, 'quests.quests').forEach((v, i) => {
+    const o = obj(v, `quests[${i}]`);
+    const id = str(o.id, `quests[${i}].id`);
+    const p = `quests.${id}`;
+    const rw = obj(o.reward, `${p}.reward`);
+    const q: QuestDef = {
+      id,
+      type: oneOf(o.type, QUEST_TYPES, `${p}.type`),
+      count: o.count === undefined ? 1 : int(o.count, `${p}.count`, 1),
+      reward: { gold: int(rw.gold, `${p}.reward.gold`, 0), xp: int(rw.xp, `${p}.reward.xp`, 0) },
+    };
+    if (rw.item !== undefined) q.reward.item = str(rw.item, `${p}.reward.item`);
+    if (o.item !== undefined) q.item = str(o.item, `${p}.item`);
+    if (o.mobs !== undefined) q.mobs = arr(o.mobs, `${p}.mobs`).map((m, j) => str(m, `${p}.mobs[${j}]`));
+    if ((q.type === 'fetch' || q.type === 'retrieve' || q.type === 'deliver') && !q.item)
+      fail(p, 'нужен item');
+    if (q.type === 'kill' && !q.mobs?.length) fail(p, 'нужны mobs');
+    out.set(id, q);
+  });
+  return out;
+}
+
 export interface RawData {
   items: unknown;
   mobs: unknown;
@@ -343,6 +423,8 @@ export interface RawData {
   perks: unknown;
   npcs: unknown;
   dialogues: unknown;
+  bosses: unknown;
+  quests: unknown;
 }
 
 export function parseGameData(raw: RawData): GameData {
@@ -353,7 +435,20 @@ export function parseGameData(raw: RawData): GameData {
     perks: parsePerks(raw.perks),
     npcs: parseNpcs(raw.npcs),
     dialogues: parseDialogues(raw.dialogues),
+    bosses: parseBosses(raw.bosses),
+    quests: parseQuests(raw.quests),
   };
+  for (const b of data.bosses.values()) {
+    if (!data.mobs.has(b.mob)) fail(`bosses.${b.id}.mob`, `нет моба ${b.mob}`);
+    for (const ph of b.phases)
+      for (const a of ph.attacks)
+        if (a.mob && !data.mobs.has(a.mob)) fail(`bosses.${b.id}`, `нет моба ${a.mob}`);
+  }
+  for (const q of data.quests.values()) {
+    for (const id of [q.item, q.reward.item])
+      if (id && !data.items.has(id)) fail(`quests.${q.id}`, `нет предмета ${id}`);
+    for (const m of q.mobs ?? []) if (!data.mobs.has(m)) fail(`quests.${q.id}`, `нет моба ${m}`);
+  }
   for (const n of data.npcs.values()) {
     if (!data.dialogues.has(n.dialogue)) fail(`npcs.${n.id}.dialogue`, `нет диалога ${n.dialogue}`);
     n.stock.forEach((id, j) => {

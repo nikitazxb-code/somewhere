@@ -34,13 +34,16 @@ import { mix32, Rng } from '../world/rng';
 import { WorldGen } from '../world/WorldGen';
 import type { TileWorld } from '../world/TileWorld';
 import type { Site } from '../world/siteLayout';
-import type { Npc } from '../entities/Npc';
 import { Chests } from '../systems/Chests';
 import { Dungeons } from '../systems/Dungeons';
 import { nearestInteractable, type Interactable } from '../systems/interact';
 import { SiteManager, villageName } from '../systems/SiteManager';
 import { buy, sell, stockFor } from '../systems/trade';
 import { WorldChanges } from '../systems/WorldChanges';
+import { BossFight } from '../systems/BossFight';
+import { QuestDirector, type CustomTalk, type QuestTarget } from '../systems/QuestDirector';
+import { QuestState } from '../systems/QuestState';
+import { Npc } from '../entities/Npc';
 
 type KeyMap = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
@@ -52,8 +55,13 @@ const CAMPFIRE_REACH = 26;
 export interface TalkRequest {
   npcId: string;
   dialogueId: string;
-  site: Site;
+  /** Площадка жителя (у наставника её нет). */
+  site: Site | null;
   village: string;
+  /** С какого узла начать диалог. */
+  start?: string;
+  /** Разговор, собранный кодом (поручения), вместо диалога из данных. */
+  custom?: CustomTalk;
 }
 
 /** Задержка перед экраном смерти, мс: облачко успевает исчезнуть. */
@@ -101,6 +109,10 @@ export class GameScene extends Phaser.Scene {
   private surfaceExplored!: Explored;
   world!: WorldInfo;
   hero!: HeroState;
+  readonly quests = new QuestState();
+  director!: QuestDirector;
+  bossFight!: BossFight;
+  private mentor!: Npc;
 
   constructor() {
     super('Game');
@@ -145,11 +157,44 @@ export class GameScene extends Phaser.Scene {
     this.combat.onPlayerDeath = () => this.onDeath();
     this.combat.onMobKilled = (m) => {
       if (this.dungeons.onKilled(m)) this.notify('toast.bossDown');
+      const boss = this.bossFight.onKilled(m);
+      if (boss) {
+        this.changes.defeatedBosses.add(boss);
+        this.notify('boss.down', { name: `mob.${m.def.id}` });
+        this.director.onBossKilled(boss);
+      }
+      this.director.onKill(m.def.id, m.tag);
     };
     this.chests = new Chests(this, this.changes, (table, x, y) => {
-      this.combat.dropLoot(table, x, y);
       this.effects.puff(x, y, 0.8);
+      // Квестовый сундук: предмет сразу в сумку
+      if (table.startsWith('quest:')) {
+        const item = table.slice(6);
+        this.hero.addItem(item);
+        this.notify('quest.found', { name: `item.${item}` });
+        return;
+      }
+      this.combat.dropLoot(table, x, y);
       this.notify('toast.chestOpened');
+    });
+    // Наставник у костра старта
+    const mentorDef = GAME_DATA.npcs.get('mentor');
+    if (!mentorDef) throw new Error('Нет наставника в data/npcs.json');
+    this.mentor = new Npc(this, mentorDef, fx + TILE * 1.5, fy + TILE * 0.4, 0);
+    this.director = new QuestDirector(
+      this.ctx.seed,
+      gen.sites,
+      this.quests,
+      this.hero,
+      { x: this.mentor.x, y: this.mentor.y },
+      {
+        notify: (key, params) => this.notify(key, params),
+        ending: () => this.playEnding(),
+      },
+    );
+    this.bossFight = new BossFight(this, this.mobs, this.combat, this.effects, this.rng, {
+      canFight: (id) => this.director.canFight(id, this.changes.defeatedBosses.has(id)),
+      notify: (key, params) => this.notify(key, params),
     });
     this.dungeons = new Dungeons(this.ctx.seed, this.changes);
     this.sites = new SiteManager(this, gen.sites, this.ctx.seed, this.changes, this.chests, this.rng, {
@@ -160,8 +205,15 @@ export class GameScene extends Phaser.Scene {
         this.effects.puff(this.player.x, this.player.cy, 1.2);
         this.notify('toast.blessed');
       },
-      spawnGuards: (mob, x, y) => this.debugSpawn(x, y, mob ?? undefined),
-      enterVillage: (site) => this.notify('village.welcome', { name: villageName(this.ctx.seed, site) }),
+      spawnGuards: (mob, x, y, tag) => this.spawnGuards(mob, x, y, tag),
+      enterVillage: (site) => {
+        this.notify('village.welcome', { name: villageName(this.ctx.seed, site) });
+        this.director.onEnterVillage();
+      },
+      arm: (site, id, spot) => this.bossFight.arm(site, id, spot),
+      disarm: (site) => this.bossFight.disarm(site),
+      monolith: () => this.director.monolith(),
+      extras: (site) => this.director.extras(site),
     });
     this.mobs.isSafe = (x, y) => !this.dungeons.current && this.sites.isSafe(x, y);
     this.hero.leveledUp.on((lv) => {
@@ -181,6 +233,7 @@ export class GameScene extends Phaser.Scene {
       this.mobs.destroy();
       this.sites.clear();
       this.chests.remove();
+      this.bossFight.destroy();
     });
 
     // Видимые чанки строятся сразу, чтобы первый кадр был без дыр
@@ -253,6 +306,14 @@ export class GameScene extends Phaser.Scene {
       pickWeighted(mobsForBiome(this.world.tiles.biomeAt(tx, ty)), () => this.rng.next()) ??
       GAME_DATA.mobs.get('wolf');
     return def ? this.mobs.spawnPack(def, x, y) : 0;
+  }
+
+  /** Охрана площадки: стая не меньше трёх, с меткой площадки (для поручения «зачистить»). */
+  private spawnGuards(mob: string | null, x: number, y: number, tag: string): void {
+    const biome = this.world.tiles.biomeAt(Math.floor(x / TILE), Math.floor(y / TILE));
+    const def =
+      (mob ? GAME_DATA.mobs.get(mob) : null) ?? pickWeighted(mobsForBiome(biome), () => this.rng.next());
+    if (def) this.mobs.spawnPack(def, x, y, tag, 3);
   }
 
   /** Телепорт с поиском ближайшего свободного места. */
@@ -371,10 +432,12 @@ export class GameScene extends Phaser.Scene {
     );
     this.combat.update(dt);
     if (this.engage && (this.engage.dead || this.engage.asleep)) this.engage = null;
-    if (!this.dungeons.current)
-      this.sites.update(dt, { x: this.player.x, y: this.player.y }, (tx, ty) =>
-        this.world.tiles.isBlocked(tx, ty),
-      );
+    if (!this.dungeons.current) {
+      const blocked = (tx: number, ty: number) => this.world.tiles.isBlocked(tx, ty);
+      this.sites.update(dt, { x: this.player.x, y: this.player.y }, blocked);
+      this.mentor.update(dt, this.rng, blocked);
+      this.bossFight.update(dt, dead ? null : { x: this.player.x, y: this.player.cy });
+    }
     this.updateFocus();
   }
 
@@ -469,7 +532,16 @@ export class GameScene extends Phaser.Scene {
         this.notify('toast.rested');
       },
     };
-    return [fire, ...this.sites.interactables(), ...this.chests.interactables()];
+    const mentor: Interactable = {
+      key: 'mentor',
+      x: this.mentor.x,
+      y: this.mentor.y,
+      reach: 30,
+      hint: 'hint.talk',
+      params: { name: 'npc.mentor' },
+      act: () => this.talk(this.mentor, null),
+    };
+    return [mentor, fire, ...this.sites.interactables(), ...this.chests.interactables()];
   }
 
   /** Подсказка при подходе к новой цели. */
@@ -492,14 +564,17 @@ export class GameScene extends Phaser.Scene {
     else this.notify('hint.action.none');
   }
 
-  private talk(npc: Npc, site: Site): void {
+  private talk(npc: Npc, site: Site | null): void {
     npc.faceAndHold({ x: this.player.x, y: this.player.y }, 30);
+    const route = this.director.route(npc.def.role, site);
     const req: TalkRequest = {
       npcId: npc.def.id,
       dialogueId: npc.def.dialogue,
       site,
-      village: villageName(this.ctx.seed, site),
+      village: site?.kind === 'village' ? villageName(this.ctx.seed, site) : '',
     };
+    if (route.kind === 'custom') req.custom = route.talk;
+    else if (route.start) req.start = route.start;
     this.walkTarget = null;
     this.engage = null;
     this.events.emit('talk', req);
@@ -508,6 +583,37 @@ export class GameScene extends Phaser.Scene {
   /** Случайное число для выбора реплик. */
   randInt(n: number): number {
     return this.rng.int(0, Math.max(0, n - 1));
+  }
+
+  /** Действие quest в диалоге с жителем. */
+  questAction(req: TalkRequest): CustomTalk | null {
+    const def = GAME_DATA.npcs.get(req.npcId);
+    return def ? this.director.action(def.role, req.site) : null;
+  }
+
+  /** Выбор в разговоре о поручении. */
+  questChoose(id: string, req: TalkRequest): CustomTalk | null {
+    return id === 'close' ? null : this.director.choose(id, req.site);
+  }
+
+  /** Цель отслеживаемого поручения (для стрелки). */
+  questTarget(): QuestTarget | null {
+    if (this.dungeons.current) return null;
+    return this.director.target({ x: this.player.x, y: this.player.y });
+  }
+
+  /** Монолит разбит: мир на паузе, поверх сцена финала. */
+  private playEnding(): void {
+    this.ctx.input.reset();
+    this.scene.sleep('UI');
+    this.scene.pause();
+    this.scene.launch('Ending');
+  }
+
+  /** Финал увиден: дальше песочница, Монолит разбит. */
+  finishStory(): void {
+    this.quests.advance('done');
+    this.sites.breakMonolith();
   }
 
   /** Товары торговца деревни. */
@@ -553,6 +659,8 @@ export class GameScene extends Phaser.Scene {
 
   private enterDungeon(site: Site): void {
     const visit = this.dungeons.enter(site, { x: this.player.x, y: this.player.y + TILE });
+    this.bossFight.reset();
+    this.mentor.setVisible(false);
     this.sites.clear();
     this.chests.remove();
     this.campfire.setVisible(false);
@@ -571,6 +679,7 @@ export class GameScene extends Phaser.Scene {
     if (!back) return;
     this.chests.remove();
     this.campfire.setVisible(true);
+    this.mentor.setVisible(true);
     this.mobs.spawning = true;
     this.mobs.despawnFar = true;
     this.switchWorld(this.world.store, this.surfaceExplored);
@@ -591,6 +700,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onDeath(): void {
+    this.bossFight.reset();
     this.walkTarget = null;
     this.engage = null;
     this.time.delayedCall(DEATH_SCREEN_DELAY, () => this.events.emit('player-died'));
@@ -665,6 +775,10 @@ export class GameScene extends Phaser.Scene {
   /** Для отладочного оверлея. */
   debugInfo(): { mobs: number; god: boolean } {
     return { mobs: this.mobs ? this.mobs.aliveCount : 0, god: this.player?.god ?? false };
+  }
+
+  get heroPos(): Vec2 {
+    return { x: this.player.x, y: this.player.y };
   }
 
   get isPlayerDead(): boolean {

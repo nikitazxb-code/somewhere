@@ -78,8 +78,9 @@ export function findRoad(
   to: { x: number; y: number },
   box: Box,
   cost: CostFn,
+  step = ROAD_STEP,
 ): { x: number; y: number }[] | null {
-  const S = ROAD_STEP;
+  const S = step;
   const gx0 = Math.floor(box.x0 / S);
   const gy0 = Math.floor(box.y0 / S);
   const gw = Math.floor(box.x1 / S) - gx0 + 1;

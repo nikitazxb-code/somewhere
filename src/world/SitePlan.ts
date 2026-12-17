@@ -3,7 +3,15 @@ import { Biome, H, type BiomeId } from './biomes';
 import { CHUNK, chunkKey, NO_OBJECT, tileToChunk, WORLD_TILES, type ChunkData } from './chunk';
 import { randomAt } from './rng';
 import { findRoad, rasterizeRoad, type Box } from './roads';
-import { layoutSite, SITE_RADIUS, type Site, type SiteKind, type SiteLayout } from './siteLayout';
+import {
+  layoutSite,
+  QUEST_KINDS,
+  SITE_RADIUS,
+  type QuestKind,
+  type Site,
+  type SiteKind,
+  type SiteLayout,
+} from './siteLayout';
 
 /** Что нужно от генератора: характеристики местности в тайле. */
 export interface TerrainInfo {
@@ -23,6 +31,15 @@ const WORLD_PAD = 48;
 const ROAD_MAX = 420;
 /** Запас области поиска пути вокруг отрезка между деревнями. */
 const ROAD_PAD = 40;
+
+/** Сюжетные площадки в кольце вокруг старта (тайлы): осколки и Монолит. */
+export const QUEST_RING = { min: 300, max: 900 };
+const MONOLITH_RING = { min: 450, max: 1000 };
+/** Попыток найти место сюжетной площадки. */
+const QUEST_TRIES = 900;
+/** Шаг грубой сетки сюжетной тропы (длинной, поэтому крупнее). */
+const QUEST_ROAD_STEP = 8;
+const QUEST_ROAD_PAD = 80;
 
 /** Вероятности видов площадки в ячейке (остаток — пусто). */
 const KIND_ROLL: [SiteKind, number][] = [
@@ -57,11 +74,30 @@ const ALLOWED: Record<SiteKind, readonly BiomeId[]> = {
     Biome.mountains,
   ],
   dungeon: [Biome.hills, Biome.mountains, Biome.wasteland, Biome.denseForest, Biome.swamp, Biome.forest],
+  boss_forest: [Biome.forest, Biome.denseForest],
+  boss_wastes: [Biome.wasteland, Biome.mountains, Biome.hills],
+  boss_swamp: [Biome.swamp],
+  monolith: [Biome.snow, Biome.mountains, Biome.hills],
 };
+
+/** Если нужного биома в кольце нет, годится любая суша (площадка сама стелет свою землю). */
+const ANY_LAND: readonly BiomeId[] = [
+  Biome.plains,
+  Biome.forest,
+  Biome.denseForest,
+  Biome.swamp,
+  Biome.hills,
+  Biome.mountains,
+  Biome.snow,
+  Biome.wasteland,
+  Biome.beach,
+];
 
 export interface RoadEdge {
   a: number;
   b: number;
+  /** Сюжетная тропа: проходит везде (через воду — мостом), шаг сетки крупнее. */
+  quest?: boolean;
 }
 
 /**
@@ -73,6 +109,8 @@ export class SitePlan {
   readonly edges: RoadEdge[] = [];
   /** Деревня у старта (обучение и первая торговля). */
   readonly firstVillage: Site | null;
+  /** Арены осколков и Монолит. */
+  readonly quest = new Map<QuestKind, Site>();
   private siteChunks = new Map<number, number[]>();
   private edgeChunks = new Map<number, number[]>();
   private layouts = new Map<number, SiteLayout>();
@@ -87,6 +125,10 @@ export class SitePlan {
     const avoid = { x: spawn.x, y: spawn.y, r: spawnClear + 2 };
     this.firstVillage = this.placeNear('village', spawn, 26, 64, avoid);
     this.placeNear('dungeon', spawn, 70, 170, avoid);
+    for (const kind of QUEST_KINDS) {
+      const site = this.placeQuest(kind, spawn, avoid);
+      if (site) this.quest.set(kind, site);
+    }
     const cells = Math.floor(WORLD_TILES / CELL);
     for (let cy = 0; cy < cells; cy++)
       for (let cx = 0; cx < cells; cx++) {
@@ -116,7 +158,13 @@ export class SitePlan {
   }
 
   /** Подходит ли место: биом, суша без рек на всей площадке, не рядом с другими. */
-  fits(kind: SiteKind, x: number, y: number, avoid: { x: number; y: number; r: number }): boolean {
+  fits(
+    kind: SiteKind,
+    x: number,
+    y: number,
+    avoid: { x: number; y: number; r: number },
+    biomes: readonly BiomeId[] = ALLOWED[kind],
+  ): boolean {
     const r = SITE_RADIUS[kind];
     if (
       x < WORLD_PAD + r ||
@@ -128,7 +176,7 @@ export class SitePlan {
     if (Math.hypot(x - avoid.x, y - avoid.y) < r + avoid.r) return false;
     for (const s of this.sites) if (Math.hypot(s.x - x, s.y - y) < s.r + r + 8) return false;
     const center = this.terrain(x, y);
-    if (!ALLOWED[kind].includes(center.biome)) return false;
+    if (!biomes.includes(center.biome)) return false;
     const step = Math.max(2, Math.ceil(r / 3));
     for (let dy = -r; dy <= r; dy += step)
       for (let dx = -r; dx <= r; dx += step) {
@@ -165,6 +213,36 @@ export class SitePlan {
     return null;
   }
 
+  /**
+   * Сюжетная площадка в кольце вокруг старта: сначала в своём биоме, потом где угодно на суше.
+   * Монолит ставится на самое высокое из подходящих мест.
+   */
+  private placeQuest(
+    kind: QuestKind,
+    c: { x: number; y: number },
+    avoid: { x: number; y: number; r: number },
+  ): Site | null {
+    const ring = kind === 'monolith' ? MONOLITH_RING : QUEST_RING;
+    const salt = 960 + QUEST_KINDS.indexOf(kind) * 4;
+    for (const biomes of [ALLOWED[kind], ANY_LAND]) {
+      let best: { x: number; y: number; h: number } | null = null;
+      for (let i = 0; i < QUEST_TRIES; i++) {
+        const a = randomAt(this.seed, i, 0, salt) * Math.PI * 2;
+        const r = ring.min + randomAt(this.seed, i, 1, salt) * (ring.max - ring.min);
+        const x = Math.round(c.x + Math.cos(a) * r);
+        const y = Math.round(c.y + Math.sin(a) * r);
+        if (!this.fits(kind, x, y, avoid, biomes)) continue;
+        // Арены не рядом друг с другом: игрок обойдёт разные края мира
+        if ([...this.quest.values()].some((q) => Math.hypot(q.x - x, q.y - y) < 160)) continue;
+        if (kind !== 'monolith') return this.add(kind, x, y);
+        const h = this.terrain(x, y).h;
+        if (!best || h > best.h) best = { x, y, h };
+      }
+      if (best) return this.add(kind, best.x, best.y);
+    }
+    return null;
+  }
+
   private add(kind: SiteKind, x: number, y: number): Site {
     const site: Site = { id: this.sites.length, kind, x, y, r: SITE_RADIUS[kind] };
     this.sites.push(site);
@@ -192,27 +270,43 @@ export class SitePlan {
         const key = a * 100000 + b;
         if (seen.has(key)) continue;
         seen.add(key);
-        const index = this.edges.length;
-        this.edges.push({ a, b });
-        const box = this.edgeBox(index);
-        for (let cy = tileToChunk(box.y0); cy <= tileToChunk(box.y1); cy++)
-          for (let cx = tileToChunk(box.x0); cx <= tileToChunk(box.x1); cx++)
-            push(this.edgeChunks, chunkKey(cx, cy), index);
+        this.addEdge({ a, b });
       }
     }
+    // Сюжетные тропы: от первой деревни к каждой арене и к Монолиту (гарантия проходимости)
+    const home = this.firstVillage;
+    if (home) for (const q of this.quest.values()) this.addEdge({ a: home.id, b: q.id, quest: true });
+  }
+
+  private addEdge(edge: RoadEdge): void {
+    const index = this.edges.length;
+    this.edges.push(edge);
+    const box = this.edgeBox(index);
+    for (let cy = tileToChunk(box.y0); cy <= tileToChunk(box.y1); cy++)
+      for (let cx = tileToChunk(box.x0); cx <= tileToChunk(box.x1); cx++)
+        push(this.edgeChunks, chunkKey(cx, cy), index);
   }
 
   private edgeBox(index: number): Box {
     const e = this.edges[index] as RoadEdge;
     const a = this.sites[e.a] as Site;
     const b = this.sites[e.b] as Site;
+    const pad = e.quest ? QUEST_ROAD_PAD : ROAD_PAD;
     return {
-      x0: Math.max(0, Math.min(a.x, b.x) - ROAD_PAD),
-      y0: Math.max(0, Math.min(a.y, b.y) - ROAD_PAD),
-      x1: Math.min(WORLD_TILES - 1, Math.max(a.x, b.x) + ROAD_PAD),
-      y1: Math.min(WORLD_TILES - 1, Math.max(a.y, b.y) + ROAD_PAD),
+      x0: Math.max(0, Math.min(a.x, b.x) - pad),
+      y0: Math.max(0, Math.min(a.y, b.y) - pad),
+      x1: Math.min(WORLD_TILES - 1, Math.max(a.x, b.x) + pad),
+      y1: Math.min(WORLD_TILES - 1, Math.max(a.y, b.y) + pad),
     };
   }
+
+  /** Сюжетная тропа идёт где угодно: вода и снег просто дороже (там будет мост). */
+  private questCost = (x: number, y: number): number => {
+    const c = this.roadCost(x, y);
+    if (Number.isFinite(c)) return c;
+    const t = this.terrain(x, y);
+    return t.biome === Biome.deepWater ? 30 : t.biome === Biome.water ? 14 : 5;
+  };
 
   /** Стоимость шага дороги по местности: вода нельзя, река — мост подороже. */
   private roadCost = (x: number, y: number): number => {
@@ -246,7 +340,9 @@ export class SitePlan {
     const e = this.edges[index] as RoadEdge;
     const a = this.sites[e.a] as Site;
     const b = this.sites[e.b] as Site;
-    const nodes = findRoad(a, b, this.edgeBox(index), this.roadCost);
+    const nodes = e.quest
+      ? findRoad(a, b, this.edgeBox(index), this.questCost, QUEST_ROAD_STEP)
+      : findRoad(a, b, this.edgeBox(index), this.roadCost);
     // Внутри деревень дорогу не рисуем: там свои улицы
     const tiles = nodes
       ? rasterizeRoad(nodes).filter(

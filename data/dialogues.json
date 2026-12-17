@@ -8,16 +8,16 @@
           "text": ["dlg.elder.hello1", "dlg.elder.hello2"],
           "options": [
             {
+              "text": "dlg.opt.job",
+              "action": "quest"
+            },
+            {
               "text": "dlg.opt.who",
               "next": "who"
             },
             {
               "text": "dlg.opt.where",
               "next": "where"
-            },
-            {
-              "text": "dlg.opt.bye",
-              "action": "close"
             }
           ]
         },
@@ -148,6 +148,123 @@
             {
               "text": "dlg.opt.bye",
               "action": "close"
+            }
+          ]
+        }
+      }
+    },
+    "mentor": {
+      "start": "meet_mentor",
+      "nodes": {
+        "meet_mentor": {
+          "text": ["dlg.mentor.meet"],
+          "options": [
+            {
+              "text": "dlg.mentor.opt.how",
+              "next": "how"
+            },
+            {
+              "text": "dlg.mentor.opt.who",
+              "next": "who"
+            }
+          ]
+        },
+        "who": {
+          "text": ["dlg.mentor.who"],
+          "options": [
+            {
+              "text": "dlg.mentor.opt.how",
+              "next": "how"
+            }
+          ]
+        },
+        "how": {
+          "text": ["dlg.mentor.how"],
+          "options": [
+            {
+              "text": "dlg.mentor.opt.where",
+              "next": "where"
+            }
+          ]
+        },
+        "where": {
+          "text": ["dlg.mentor.where"],
+          "options": [
+            {
+              "text": "dlg.mentor.opt.go",
+              "action": "quest"
+            }
+          ]
+        },
+        "find_village": {
+          "text": ["dlg.mentor.village"],
+          "options": [
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "shards": {
+          "text": ["dlg.mentor.shards1", "dlg.mentor.shards2"],
+          "options": [
+            {
+              "text": "dlg.mentor.opt.tips",
+              "next": "tips"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "tips": {
+          "text": ["dlg.mentor.tips"],
+          "options": [
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "monolith": {
+          "text": ["dlg.mentor.monolith"],
+          "options": [
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "shatter": {
+          "text": ["dlg.mentor.shatter"],
+          "options": [
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "done": {
+          "text": ["dlg.mentor.done"],
+          "options": [
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        }
+      }
+    },
+    "lost": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.lost.hello"],
+          "options": [
+            {
+              "text": "dlg.lost.opt.home",
+              "action": "quest"
             }
           ]
         }

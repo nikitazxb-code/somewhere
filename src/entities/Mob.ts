@@ -18,6 +18,8 @@ export class Mob extends Phaser.GameObjects.Sprite {
   packId = 0;
   /** Метка для систем (например, хранитель подземелья); сбрасывается при спавне. */
   tag: string | null = null;
+  /** Управляется не ИИ мобов, а отдельной системой (боссы). */
+  controlled = false;
   /** Вне радиуса активности: ИИ не считается, спрайт скрыт. */
   asleep = false;
   dead = true;
@@ -61,6 +63,7 @@ export class Mob extends Phaser.GameObjects.Sprite {
 
   spawn(def: MobDef, x: number, y: number, packId: number): void {
     this.tag = null;
+    this.controlled = false;
     this.def = def;
     this.hp = def.hp;
     this.packId = packId;

@@ -4,7 +4,7 @@ import { TILE } from '../art/tiles';
 import type { ProjectileKind } from '../data/types';
 import type { Vec2 } from '../input/moveVector';
 
-export const MAX_PROJECTILES = 24;
+export const MAX_PROJECTILES = 40;
 const HIT_RADIUS = 5;
 
 export type ProjectileOwner = 'player' | 'mob';

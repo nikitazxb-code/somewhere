@@ -143,7 +143,10 @@ export class TradePanel {
   /** Товары текущей вкладки. */
   private entries(): string[] {
     if (this.tab === 'buy') return this.stock;
-    return sortedInventory(this.hero.inventory, GAME_DATA.items);
+    // Квестовые предметы не продаются
+    return sortedInventory(this.hero.inventory, GAME_DATA.items).filter(
+      (id) => GAME_DATA.items.get(id)?.kind !== 'quest',
+    );
   }
 
   private refresh(): void {

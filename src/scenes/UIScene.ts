@@ -2,7 +2,12 @@ import { GAME_DATA } from '../data/gameData';
 import { DialogSession, type DialogView } from '../systems/dialog';
 import { DialogPanel } from '../ui/DialogPanel';
 import { TradePanel } from '../ui/TradePanel';
+import { BossBar } from '../ui/BossBar';
+import { JournalPanel } from '../ui/JournalPanel';
+import { QuestTracker } from '../ui/QuestTracker';
+import { TILE } from '../art/tiles';
 import type { TalkRequest } from './GameScene';
+import type { CustomTalk } from '../systems/QuestDirector';
 import Phaser from 'phaser';
 import { css } from '../art/palette';
 import type { InputScheme } from '../input/InputHub';
@@ -41,8 +46,15 @@ export class UIScene extends Phaser.Scene {
   private inventory!: InventoryPanel;
   private dialog!: DialogPanel;
   private trade!: TradePanel;
+  private journal!: JournalPanel;
+  private tracker!: QuestTracker;
+  private bossBar!: BossBar;
+  private bossMob: { hp: number; def: { hp: number }; dead: boolean } | null = null;
+  private targetAcc = 0;
   private talkSession: DialogSession | null = null;
   private talkReq: TalkRequest | null = null;
+  /** Разговор о поручении, собранный кодом (вместо дерева из данных). */
+  private custom: CustomTalk | null = null;
   private perks!: PerkPanel;
   /** Указатель, который нажал кнопку верхнего ряда. */
   private topBarPointer: number | null = null;
@@ -80,6 +92,24 @@ export class UIScene extends Phaser.Scene {
       buy: (id) => game.buyItem(id),
       sell: (id) => game.sellItem(id),
       close: () => this.closeModal(),
+    });
+    this.journal = new JournalPanel(this, game.quests, {
+      track: (key) => {
+        game.quests.tracked = key;
+        game.quests.changed.emit();
+      },
+      close: () => this.closeModal(),
+    });
+    this.tracker = new QuestTracker(this);
+    this.bossBar = new BossBar(this);
+    const offBossStart = game.bossFight.started.on((m) => {
+      this.bossMob = m;
+      this.bossBar.show(t(`mob.${m.def.id}`));
+      this.hint.setVisible(false);
+    });
+    const offBossEnd = game.bossFight.ended.on(() => {
+      this.bossMob = null;
+      this.bossBar.setVisible(false);
     });
     const offLevel = game.hero.leveledUp.on(() => {
       game.notify(this.ctx.input.scheme === 'touch' ? 'toast.perkHintTouch' : 'toast.perkHint');
@@ -132,6 +162,8 @@ export class UIScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsub();
       offLevel();
+      offBossStart();
+      offBossEnd();
       game.events.off('toast', onToast);
       game.events.off('talk', onTalk);
       game.events.off('world-changed', onWorld);
@@ -140,6 +172,25 @@ export class UIScene extends Phaser.Scene {
       game.events.off('player-tile', onTile);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
     });
+  }
+
+  /** Стрелка цели, метка на мини-карте и полоса босса. */
+  private updateQuestUi(delta: number): void {
+    const game = this.game2;
+    const m = this.bossMob;
+    if (m && !m.dead) this.bossBar.update(m.hp / m.def.hp);
+    this.targetAcc += delta;
+    if (this.targetAcc < 120) return;
+    this.targetAcc = 0;
+    const target = game.questTarget();
+    const hero = game.heroPos;
+    this.tracker.setVisible(!this.modalOpen && !this.death.visible);
+    this.tracker.update(target, hero);
+    const tile =
+      target && Number.isFinite(target.x)
+        ? { x: Math.floor(target.x / TILE), y: Math.floor(target.y / TILE) }
+        : null;
+    if (this.minimap.setTarget(tile)) this.minimap.redraw(game.world.playerTile.x, game.world.playerTile.y);
   }
 
   private makeText(sizeCss: number): Phaser.GameObjects.Text {
@@ -199,6 +250,25 @@ export class UIScene extends Phaser.Scene {
     this.inventory.layout(w, h, u, this.safe);
     this.dialog.layout(w, h, u, this.safe);
     this.trade.layout(w, h, u, this.safe);
+    this.journal.layout(w, h, u, this.safe);
+    this.tracker.layout(
+      Math.round(this.safe.left + 12 * u),
+      Math.round(this.topBar.bottom + 22 * u),
+      u,
+      Math.min(360 * u, mm.x - this.safe.left - 24 * u),
+    );
+    // Полоса босса сверху между HUD и мини-картой, а если тесно — под ними
+    const hudRight = this.safe.left + (12 + 128 + 16) * u;
+    const gap = mm.x - 16 * u - hudRight;
+    if (gap >= 200 * u) {
+      const bw = Math.min(420 * u, gap);
+      this.bossBar.layout(Math.round(hudRight + gap / 2), Math.round(this.safe.top + 8 * u), bw, u);
+    } else {
+      const top = Math.max(mm.y + mm.size, this.topBar.bottom + 44 * u) + 6 * u;
+      const bw = Math.min(420 * u, w - this.safe.left - this.safe.right - 48 * u);
+      this.bossBar.layout(Math.round(w / 2), Math.round(top), bw, u);
+    }
+    if (this.debugText) this.debugText.setY(Math.round(this.topBar.bottom + 44 * u));
     this.perks.layout(w, h, u, this.safe);
   }
 
@@ -315,7 +385,8 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** Открытое модальное окно (оно забирает весь ввод). */
-  private get modal(): InventoryPanel | PerkPanel | DialogPanel | TradePanel | null {
+  private get modal(): InventoryPanel | PerkPanel | DialogPanel | TradePanel | JournalPanel | null {
+    if (this.journal.visible) return this.journal;
     if (this.trade.visible) return this.trade;
     if (this.dialog.visible) return this.dialog;
     if (this.perks.visible) return this.perks;
@@ -343,6 +414,12 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     if (this.trade.visible) return;
+    if (e.code === 'KeyJ') {
+      if (this.journal.visible) this.closeModal();
+      else if (!this.modalOpen) this.openModal('journal');
+      return;
+    }
+    if (this.journal.visible) return;
     if (e.code === 'KeyI') {
       if (this.inventory.visible) this.closeModal();
       else this.openModal('inventory');
@@ -355,9 +432,13 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** Открыть окно: мир на паузе, ввод сброшен. */
-  private openModal(which: 'inventory' | 'perk'): void {
+  private openModal(which: 'inventory' | 'perk' | 'journal'): void {
     if (this.death.visible || this.game2.isPlayerDead) return;
-    if (which === 'perk') {
+    if (which === 'journal') {
+      this.inventory.setVisible(false);
+      this.perks.setVisible(false);
+      this.journal.open();
+    } else if (which === 'perk') {
       const offer = this.game2.perkOffer();
       if (offer.length === 0) return;
       this.inventory.setVisible(false);
@@ -382,35 +463,64 @@ export class UIScene extends Phaser.Scene {
     if (!d || this.death.visible) return;
     this.closeModal();
     this.talkReq = req;
-    this.talkSession = new DialogSession(d, (n) => this.game2.randInt(n));
-    this.showDialog(this.talkSession.view());
+    if (req.custom) this.showCustom(req.custom);
+    else {
+      this.talkSession = new DialogSession(d, (n) => this.game2.randInt(n), req.start);
+      this.showDialog(this.talkSession.view());
+    }
     this.pauseForModal();
   }
 
   private showDialog(v: DialogView): void {
     const req = this.talkReq;
     if (!req) return;
+    this.custom = null;
     this.dialog.show(
       t(`npc.${req.npcId}`),
-      t(v.text, { village: req.village }),
+      t(v.text, { village: req.village, name: this.ctx.heroName }),
       v.options.map((o) => t(o)),
     );
   }
 
+  private showCustom(c: CustomTalk): void {
+    this.custom = c;
+    this.talkSession = null;
+    this.dialog.show(
+      t(c.speaker),
+      t(c.text, { name: this.ctx.heroName, ...c.params }),
+      c.options.map((o) => t(o.text)),
+    );
+  }
+
   private onDialogChoose(i: number): void {
-    const step = this.talkSession?.choose(i);
     const req = this.talkReq;
+    if (this.custom && req) {
+      const opt = this.custom.options[i];
+      if (!opt) return;
+      const next = this.game2.questChoose(opt.id, req);
+      if (next) this.showCustom(next);
+      else this.closeModal();
+      return;
+    }
+    const step = this.talkSession?.choose(i);
     if (!step || !req) return;
     if (step.kind === 'node') {
       this.showDialog(step.view);
       return;
     }
-    if (step.action === 'trade') {
+    if (step.action === 'trade' && req.site) {
       this.dialog.setVisible(false);
       this.trade.open(this.game2.tradeStock(req.site));
       return;
     }
-    if (step.action === 'rest') this.game2.innRest(req.site);
+    if (step.action === 'quest') {
+      const next = this.game2.questAction(req);
+      if (next) {
+        this.showCustom(next);
+        return;
+      }
+    }
+    if (step.action === 'rest' && req.site) this.game2.innRest(req.site);
     this.closeModal();
   }
 
@@ -420,7 +530,9 @@ export class UIScene extends Phaser.Scene {
     this.perks.setVisible(false);
     this.dialog.setVisible(false);
     this.trade.setVisible(false);
+    this.journal.setVisible(false);
     this.talkSession = null;
+    this.custom = null;
     this.ctx.input.reset();
     if (this.scene.isPaused('Game')) this.scene.resume('Game');
     this.controls.setVisible(this.ctx.input.scheme === 'touch' && !this.death.visible);
@@ -440,6 +552,7 @@ export class UIScene extends Phaser.Scene {
     this.controls.update();
     this.hud.update();
     this.topBar.update(delta / 1000);
+    this.updateQuestUi(delta);
     if (this.feed.length) this.renderFeed();
     if (this.debugText) {
       this.debugAcc += delta;

@@ -15,8 +15,9 @@ export class DialogSession {
   constructor(
     readonly dialogue: Dialogue,
     private pick: (n: number) => number,
+    start?: string,
   ) {
-    this.node = this.nodeOf(dialogue.start);
+    this.node = this.nodeOf(start && dialogue.nodes[start] ? start : dialogue.start);
   }
 
   private nodeOf(id: string): DialogNode {

@@ -6,7 +6,7 @@ import type { Biome } from '../world/biomes';
 export const RARITIES = ['common', 'uncommon', 'rare', 'legendary'] as const;
 export type Rarity = (typeof RARITIES)[number];
 
-export const ITEM_KINDS = ['weapon', 'armor', 'consumable', 'resource'] as const;
+export const ITEM_KINDS = ['weapon', 'armor', 'consumable', 'resource', 'quest'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export const ITEM_SHAPES = [
@@ -32,6 +32,9 @@ export const ITEM_SHAPES = [
   'hide',
   'herb',
   'bone',
+  'letter',
+  'ring',
+  'shard',
 ] as const;
 export type ItemShape = (typeof ITEM_SHAPES)[number];
 
@@ -80,7 +83,7 @@ export interface ItemDef {
   use?: { heal: number };
 }
 
-export const MOB_SHAPES = ['beast', 'humanoid', 'spider', 'blob', 'toad', 'bat'] as const;
+export const MOB_SHAPES = ['beast', 'humanoid', 'spider', 'blob', 'toad', 'bat', 'treant', 'wraith'] as const;
 export type MobShape = (typeof MOB_SHAPES)[number];
 
 export const MOB_WEAPONS = ['none', 'sword', 'club', 'axe', 'bow', 'staff'] as const;
@@ -93,8 +96,10 @@ export type BiomeName = keyof typeof Biome;
 
 export interface MobSprite {
   shape: MobShape;
-  size: 16 | 24;
+  size: 16 | 24 | 32;
   weapon: MobWeapon;
+  /** Корона (боссы). */
+  crown?: boolean;
   colors: {
     main: PaletteKey;
     shade: PaletteKey;
@@ -152,6 +157,8 @@ export interface GameData {
   loot: Map<string, LootTable>;
   perks: Map<string, PerkDef>;
   npcs: Map<string, NpcDef>;
+  bosses: Map<string, BossDef>;
+  quests: Map<string, QuestDef>;
   dialogues: Map<string, Dialogue>;
 }
 
@@ -179,7 +186,7 @@ export interface PerkDef {
   effects: Partial<Record<PerkStat, number>>;
 }
 
-export const NPC_ROLES = ['elder', 'trader', 'innkeeper', 'villager'] as const;
+export const NPC_ROLES = ['elder', 'trader', 'innkeeper', 'villager', 'mentor', 'lost'] as const;
 export type NpcRoleId = (typeof NPC_ROLES)[number];
 
 /** Житель: имя в i18n npc.<id>, внешний вид как у гуманоида-моба. */
@@ -193,7 +200,7 @@ export interface NpcDef {
 }
 
 /** Действия реплик: торговля, отдых в трактире, закрыть разговор. */
-export const DIALOG_ACTIONS = ['trade', 'rest', 'close'] as const;
+export const DIALOG_ACTIONS = ['trade', 'rest', 'close', 'quest'] as const;
 export type DialogAction = (typeof DIALOG_ACTIONS)[number];
 
 export interface DialogOption {
@@ -213,4 +220,60 @@ export interface Dialogue {
   id: string;
   start: string;
   nodes: Record<string, DialogNode>;
+}
+
+/** Приёмы боссов: зона вокруг себя, зоны у героя, рывок по линии, веер снарядов, призыв. */
+export const BOSS_ATTACKS = ['slam', 'target', 'charge', 'ring', 'summon'] as const;
+export type BossAttackKind = (typeof BOSS_ATTACKS)[number];
+
+export interface BossAttack {
+  kind: BossAttackKind;
+  /** Телеграф перед ударом, с. */
+  windup: number;
+  /** Пауза после приёма, с. */
+  cooldown: number;
+  damage: number;
+  /** Радиус зоны (slam, target) или ширина линии (charge), пиксели. */
+  radius: number;
+  /** Сколько зон, снарядов или призванных. */
+  count: number;
+  /** Длина рывка, пиксели. */
+  length: number;
+  projectile?: ProjectileKind;
+  /** Кого призывает. */
+  mob?: string;
+}
+
+export interface BossPhase {
+  /** Фаза начинается, когда доля здоровья не больше этой. */
+  hp: number;
+  speed: number;
+  attacks: BossAttack[];
+}
+
+export const SHARDS = ['forest', 'wastes', 'swamp'] as const;
+export type ShardId = (typeof SHARDS)[number];
+
+export interface BossDef {
+  id: string;
+  /** Моб из mobs.json (статы и спрайт). */
+  mob: string;
+  /** Какой осколок выпадает (у финального босса нет). */
+  shard: ShardId | null;
+  phases: BossPhase[];
+}
+
+/** Виды побочных поручений. */
+export const QUEST_TYPES = ['fetch', 'kill', 'find', 'deliver', 'clear', 'retrieve'] as const;
+export type QuestType = (typeof QUEST_TYPES)[number];
+
+export interface QuestDef {
+  id: string;
+  type: QuestType;
+  /** fetch — предмет и сколько; retrieve/deliver — квестовый предмет. */
+  item?: string;
+  count: number;
+  /** kill — какие мобы засчитываются. */
+  mobs?: string[];
+  reward: { gold: number; xp: number; item?: string };
 }

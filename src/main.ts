@@ -3,7 +3,9 @@ import { css } from './art/palette';
 import { detectInitialScheme, InputHub } from './input/InputHub';
 import { createPlatform } from './platform/createPlatform';
 import { BootScene } from './scenes/BootScene';
+import { EndingScene } from './scenes/EndingScene';
 import { GameScene } from './scenes/GameScene';
+import { PrologueScene } from './scenes/PrologueScene';
 import { UIScene } from './scenes/UIScene';
 import { setContext, type GameContext } from './systems/context';
 import { DEBUG } from './systems/debug';
@@ -36,6 +38,7 @@ async function boot(): Promise<void> {
     uiScale: 1,
     // Seed поляны; выбор seed в меню появится на этапе 2
     seed: parseSeed(new URLSearchParams(location.search).get('seed') ?? 'eldoria'),
+    heroName: '',
   };
 
   const size = canvasSize(window.innerWidth, window.innerHeight, ctx.dpr);
@@ -54,7 +57,7 @@ async function boot(): Promise<void> {
     input: { activePointers: 3 },
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / ctx.dpr },
     physics: { default: 'arcade', arcade: { debug: false } },
-    scene: [BootScene, GameScene, UIScene],
+    scene: [BootScene, PrologueScene, GameScene, UIScene, EndingScene],
   });
   setContext(game, ctx);
 

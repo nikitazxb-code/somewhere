@@ -127,6 +127,27 @@ export function drawItemIcon(
       p.rect(8, 9, 1, 2, a);
       p.rect(10, 8, 1, 2, a);
       break;
+    case 'letter':
+      p.rect(1, 3, 10, 7, a);
+      p.line(1, 3, 6, 7, b);
+      p.line(10, 3, 6, 7, b);
+      p.circle(6, 7, 1.5, c);
+      break;
+    case 'ring':
+      p.circle(6, 7, 3.5, a);
+      p.circle(6, 7, 2, 'outline');
+      p.rect(5, 2, 3, 2, c);
+      p.set(6, 2, b);
+      break;
+    case 'shard':
+      p.line(6, 1, 9, 6, a);
+      p.line(9, 6, 6, 11, a);
+      p.line(6, 11, 3, 6, a);
+      p.line(3, 6, 6, 1, a);
+      p.rect(5, 4, 3, 5, a);
+      p.rect(5, 4, 1, 3, b);
+      p.set(7, 7, c);
+      break;
     case 'log':
       p.rect(1, 4, 9, 5, a);
       p.rect(1, 7, 9, 1, b);

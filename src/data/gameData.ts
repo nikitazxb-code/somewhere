@@ -4,6 +4,8 @@ import mobsJson from '../../data/mobs.json';
 import perksJson from '../../data/perks.json';
 import npcsJson from '../../data/npcs.json';
 import dialoguesJson from '../../data/dialogues.json';
+import bossesJson from '../../data/bosses.json';
+import questsJson from '../../data/quests.json';
 import type { GameData, ItemDef, MobDef } from './types';
 import { parseGameData } from './validate';
 
@@ -15,6 +17,8 @@ export const GAME_DATA: GameData = parseGameData({
   perks: perksJson,
   npcs: npcsJson,
   dialogues: dialoguesJson,
+  bosses: bossesJson,
+  quests: questsJson,
 });
 
 export function itemDef(id: string): ItemDef {

@@ -26,8 +26,14 @@ export interface SiteHooks {
   enterDungeon(site: Site): void;
   bless(): void;
   /** Охрана лагеря или руин: стая у точки (mob null — по биому). */
-  spawnGuards(mob: string | null, x: number, y: number): void;
+  spawnGuards(mob: string | null, x: number, y: number, tag: string): void;
   enterVillage(site: Site): void;
+  /** Арена босса рядом / далеко. */
+  arm(site: Site, bossId: string, spot: Vec2): void;
+  disarm(site: Site): void;
+  monolith(): void;
+  /** Потерявшийся житель и квестовый сундук на площадке. */
+  extras(site: Site): { lost: boolean; chest: { id: string; table: string } | null };
 }
 
 interface ActiveSite {
@@ -35,6 +41,10 @@ interface ActiveSite {
   layout: SiteLayout;
   npcs: Npc[];
   fires: Phaser.GameObjects.Sprite[];
+  /** Потерявшийся житель (поручение «найти»). */
+  lost: Npc | null;
+  questChest: string | null;
+  monolith: Phaser.GameObjects.Image | null;
 }
 
 /** Название деревни: из списка в i18n по номеру площадки. */
@@ -49,6 +59,8 @@ export class SiteManager {
   private acc = CHECK_INTERVAL;
   private villagers: NpcDef[];
   private lastVillage: number | null = null;
+  /** Монолит разбит (после финала). */
+  private monolithBroken = false;
   enabled = true;
 
   constructor(
@@ -75,7 +87,10 @@ export class SiteManager {
       this.acc = 0;
       this.refresh(player);
     }
-    for (const a of this.active.values()) for (const n of a.npcs) n.update(dt, this.rng, blocked);
+    for (const a of this.active.values()) {
+      for (const n of a.npcs) n.update(dt, this.rng, blocked);
+      a.lost?.update(dt, this.rng, blocked);
+    }
   }
 
   /** Включение и выключение площадок по расстоянию; приветствие деревни. */
@@ -89,6 +104,7 @@ export class SiteManager {
       }
     for (const site of this.plan.sitesNear(Math.floor(tx), Math.floor(ty), ACTIVATE))
       if (!this.active.has(site.id)) this.activate(site);
+    for (const a of this.active.values()) this.syncExtras(a);
     const village = this.plan.siteAt(Math.floor(tx), Math.floor(ty), 0, 'village');
     if (village && village.id !== this.lastVillage) {
       this.changes.visitedVillages.add(village.id);
@@ -99,7 +115,7 @@ export class SiteManager {
 
   private activate(site: Site): void {
     const layout = this.plan.layout(site);
-    const a: ActiveSite = { site, layout, npcs: [], fires: [] };
+    const a: ActiveSite = { site, layout, npcs: [], fires: [], lost: null, questChest: null, monolith: null };
     for (const n of layout.npcs) {
       const def = this.npcFor(n.role, n.n, site);
       if (!def) continue;
@@ -119,15 +135,54 @@ export class SiteManager {
       );
     }
     for (const c of layout.chests) this.chests.add(c);
-    for (const g of layout.guards) this.hooks.spawnGuards(g.mob, (g.x + 0.5) * TILE, (g.y + 0.9) * TILE);
+    for (const g of layout.guards)
+      this.hooks.spawnGuards(g.mob, (g.x + 0.5) * TILE, (g.y + 0.9) * TILE, `site:${site.id}`);
+    if (layout.boss) this.hooks.arm(site, layout.boss.id, layout.boss);
+    if (layout.monolith) {
+      const px = layout.monolith.x * TILE;
+      const py = (layout.monolith.y - 1) * TILE + 2;
+      a.monolith = this.scene.add
+        .image(px, py, TEX.monolith, this.monolithBroken ? 1 : 0)
+        .setOrigin(0.5, 1)
+        .setDepth(py);
+    }
     this.active.set(site.id, a);
+    this.syncExtras(a);
+  }
+
+  /** Потерявшийся и квестовый сундук появляются и исчезают вместе с поручением. */
+  private syncExtras(a: ActiveSite): void {
+    const ex = this.hooks.extras(a.site);
+    if (ex.lost && !a.lost) {
+      const def = GAME_DATA.npcs.get('lost');
+      if (def) a.lost = new Npc(this.scene, def, (a.site.x + 1.5) * TILE, (a.site.y + 1.9) * TILE, TILE);
+    } else if (!ex.lost && a.lost) {
+      a.lost.destroy();
+      a.lost = null;
+    }
+    const want = ex.chest?.id ?? null;
+    if (want !== a.questChest) {
+      const old = a.questChest;
+      if (old) this.chests.remove((c) => c.id === old);
+      if (ex.chest) this.chests.add({ ...ex.chest, x: a.site.x - 2, y: a.site.y + 1 });
+      a.questChest = want;
+    }
   }
 
   private deactivate(a: ActiveSite): void {
     for (const n of a.npcs) n.destroy();
     for (const f of a.fires) f.destroy();
+    a.lost?.destroy();
+    a.monolith?.destroy();
+    if (a.layout.boss) this.hooks.disarm(a.site);
     const ids = new Set(a.layout.chests.map((c) => c.id));
+    if (a.questChest) ids.add(a.questChest);
     this.chests.remove((c) => ids.has(c.id));
+  }
+
+  breakMonolith(): void {
+    this.monolithBroken = true;
+    for (const a of this.active.values()) a.monolith?.setFrame(1);
   }
 
   /** Всё убрать (вход в подземелье). */
@@ -165,6 +220,26 @@ export class SiteManager {
           reach: 20,
           hint: 'hint.entrance',
           act: () => this.hooks.enterDungeon(a.site),
+        });
+      const lost = a.lost;
+      if (lost)
+        out.push({
+          key: `lost${a.site.id}`,
+          x: lost.x,
+          y: lost.y,
+          reach: 30,
+          hint: 'hint.talk',
+          params: { name: 'npc.lost' },
+          act: () => this.hooks.talk(lost, a.site),
+        });
+      const mono = a.layout.monolith;
+      if (mono)
+        out.push({
+          x: mono.x * TILE,
+          y: (mono.y + 0.5) * TILE,
+          reach: 30,
+          hint: 'hint.monolith',
+          act: () => this.hooks.monolith(),
         });
       const s = a.layout.shrine;
       if (s)

@@ -23,6 +23,9 @@ export class Minimap {
   private fog = rgb('fog');
   private marker = rgb('mapPlayer');
   private outline = rgb('outline');
+  private goal = rgb('zoneEdge');
+  /** Цель поручения в тайлах (метка на краю, если далеко). */
+  private target: { x: number; y: number } | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -83,6 +86,28 @@ export class Minimap {
         d[k + 3] = 255;
       }
     }
+    // Цель поручения: ромб, прижатый к краю карты, если вне её
+    const tg = this.target;
+    if (tg) {
+      const lim = half - 3;
+      let dx = tg.x - px;
+      let dy = tg.y - py;
+      const m = Math.max(Math.abs(dx), Math.abs(dy));
+      if (m > lim) {
+        dx = Math.round((dx / m) * lim);
+        dy = Math.round((dy / m) * lim);
+      }
+      for (let y = -2; y <= 2; y++)
+        for (let x = -2; x <= 2; x++) {
+          const r = Math.abs(x) + Math.abs(y);
+          if (r > 2) continue;
+          const k = ((half + dy + y) * MINIMAP_TILES + half + dx + x) * 4;
+          const c = r === 2 ? this.outline : this.goal;
+          d[k] = c[0];
+          d[k + 1] = c[1];
+          d[k + 2] = c[2];
+        }
+    }
     // Метка героя: 3×3 с контуром
     for (let y = -2; y <= 2; y++)
       for (let x = -2; x <= 2; x++) {
@@ -96,6 +121,16 @@ export class Minimap {
       }
     ctx.putImageData(img, 0, 0);
     this.tex.refresh();
+  }
+
+  /** Цель поручения в тайлах или null. true — изменилась. */
+  setTarget(t: { x: number; y: number } | null): boolean {
+    const same =
+      (t === null && this.target === null) ||
+      (t && this.target && t.x === this.target.x && t.y === this.target.y);
+    if (same) return false;
+    this.target = t;
+    return true;
   }
 
   /** Другой мир (подземелье) со своим туманом. */

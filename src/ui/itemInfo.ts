@@ -85,6 +85,8 @@ export function itemLines(
       text: t('info.heal', { n: Math.round(def.use.heal * hero.pctMul('healPct')) }),
       tone: 'normal',
     });
+  } else if (def.kind === 'quest') {
+    lines[0] = { text: t('type.quest'), tone: 'dim' };
   } else {
     lines[0] = { text: `${t(`rarity.${def.rarity}`)} · ${t('info.resource')}`, tone: 'dim' };
   }

@@ -88,14 +88,18 @@ export class MobManager {
   }
 
   /** Стая вокруг точки; число по pack из данных. */
-  spawnPack(def: MobDef, x: number, y: number): number {
-    const n = this.rng.int(def.pack[0], def.pack[1]);
+  spawnPack(def: MobDef, x: number, y: number, tag: string | null = null, min = 0): number {
+    const n = Math.max(min, this.rng.int(def.pack[0], def.pack[1]));
     const pack = this.nextPack++;
     let made = 0;
     for (let i = 0; i < n * 3 && made < n; i++) {
       const a = this.rng.next() * Math.PI * 2;
       const r = i === 0 ? 0 : this.rng.float(10, 30);
-      if (this.spawnAt(def, x + Math.cos(a) * r, y + Math.sin(a) * r, pack)) made++;
+      const m = this.spawnAt(def, x + Math.cos(a) * r, y + Math.sin(a) * r, pack);
+      if (m) {
+        m.tag = tag;
+        made++;
+      }
     }
     return made;
   }
@@ -133,7 +137,7 @@ export class MobManager {
     const rand = () => this.rng.next();
 
     for (const m of this.pool) {
-      if (m.dead) continue;
+      if (m.dead || m.controlled) continue;
       const d = Math.hypot(m.x - player.x, m.y - player.y);
       if (this.despawnFar && d > despawnR) {
         m.disable();
@@ -215,7 +219,7 @@ export class MobManager {
     const g = this.bars;
     g.clear();
     for (const m of this.pool) {
-      if (m.dead || m.asleep || m.hp >= m.def.hp) continue;
+      if (m.dead || m.asleep || m.controlled || m.hp >= m.def.hp) continue;
       const w = Math.round(m.def.sprite.size * 0.75);
       const x = Math.round(m.x - w / 2);
       const y = Math.round(m.y - m.def.sprite.size - 3);

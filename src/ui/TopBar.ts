@@ -6,7 +6,7 @@ import { UI_FONT } from './font';
 import { contains, type Rect } from './inventoryLayout';
 import { MIN_TOUCH_CSS } from './TouchControls';
 
-export type TopBarAction = 'inventory' | 'quick' | 'perk';
+export type TopBarAction = 'inventory' | 'journal' | 'quick' | 'perk';
 
 interface BarButton {
   action: TopBarAction;
@@ -46,6 +46,7 @@ export class TopBar {
     });
     this.buttons = [
       make('inventory', TEX.icons, 'bag'),
+      make('journal', TEX.icons, 'scroll'),
       make('quick', TEX.items, QUICK_PLACEHOLDER),
       make('perk', TEX.icons, 'star'),
     ];
@@ -80,7 +81,7 @@ export class TopBar {
     const u = this.u;
     const size = Math.round(MIN_TOUCH_CSS * u);
     const gap = Math.round(8 * u);
-    const perk = this.buttons[2];
+    const perk = this.buttons.find((b) => b.action === 'perk');
     if (perk) perk.visible = this.hero.pendingPerks > 0;
     let x = this.x;
     for (const b of this.buttons) {
@@ -98,7 +99,7 @@ export class TopBar {
         .setVisible(show);
     }
     // Быстрый слот: что будет выпито или съедено и сколько осталось
-    const quick = this.buttons[1];
+    const quick = this.buttons.find((b) => b.action === 'quick');
     if (quick) {
       const id = this.hero.quickHealItem();
       quick.icon.setFrame(id ?? QUICK_PLACEHOLDER).setAlpha(id ? 1 : 0.35);

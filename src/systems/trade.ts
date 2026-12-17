@@ -41,6 +41,7 @@ export function buy(hero: HeroState, def: ItemDef): TradeResult {
 
 /** Продать одну штуку из сумки (надетое лежит не в сумке и не продаётся). */
 export function sell(hero: HeroState, def: ItemDef): TradeResult {
+  if (def.kind === 'quest') return 'none';
   if (!hero.removeItem(def.id)) return 'none';
   hero.addGold(sellPrice(def));
   return 'ok';

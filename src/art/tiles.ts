@@ -63,9 +63,11 @@ export const TileId = {
   crate: 48,
   barrel: 49,
   shrine: 50,
+  /** Основание Монолита (непроходимо, сам Монолит — спрайт). */
+  monolithBase: 51,
 } as const;
 export type TileIdValue = (typeof TileId)[keyof typeof TileId];
-export const TILE_COUNT = 51;
+export const TILE_COUNT = 52;
 
 /** Тайлы, через которые нельзя пройти. */
 export const BLOCKING_TILES: readonly number[] = [
@@ -95,6 +97,7 @@ export const BLOCKING_TILES: readonly number[] = [
   TileId.crate,
   TileId.barrel,
   TileId.shrine,
+  TileId.monolithBase,
 ];
 
 const BLOCKING_SET = new Uint8Array(256);
@@ -154,6 +157,7 @@ export const MINIMAP_COLOR: Record<number, PaletteKey> = {
   [TileId.crate]: 'wood',
   [TileId.barrel]: 'wood',
   [TileId.shrine]: 'mapSite',
+  [TileId.monolithBase]: 'nullMid',
 };
 
 function speckle(p: PixelCanvas, rng: Rng, base: PaletteKey, specks: PaletteKey[], count: number): void {
@@ -493,6 +497,12 @@ function drawTile(id: number): PixelCanvas {
       p.rect(7, 5, 2, 4, 'flowerBlue');
       p.set(7, 4, 'snow');
       p.outline();
+      break;
+    case TileId.monolithBase:
+      p.rect(0, 9, 16, 7, 'nullDark');
+      p.rect(0, 9, 16, 1, 'nullMid');
+      p.rect(3, 12, 2, 1, 'nullGlow');
+      p.rect(11, 11, 2, 1, 'nullGlow');
       break;
     case TileId.deadBush:
       for (let i = 0; i < 5; i++) {

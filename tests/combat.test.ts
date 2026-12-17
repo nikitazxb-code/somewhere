@@ -5,6 +5,8 @@ import mobsJson from '../data/mobs.json';
 import perksJson from '../data/perks.json';
 import npcsJson from '../data/npcs.json';
 import dialoguesJson from '../data/dialogues.json';
+import bossesJson from '../data/bosses.json';
+import questsJson from '../data/quests.json';
 import { GAME_DATA } from '../src/data/gameData';
 import { parseGameData, parseItems, parseMobs } from '../src/data/validate';
 import {
@@ -138,6 +140,8 @@ describe('игровые данные', () => {
         perks: perksJson,
         npcs: npcsJson,
         dialogues: dialoguesJson,
+        bosses: bossesJson,
+        quests: questsJson,
       }),
     ).toThrow();
 
@@ -155,6 +159,8 @@ describe('игровые данные', () => {
         perks: perksJson,
         npcs: npcsJson,
         dialogues: dialoguesJson,
+        bosses: bossesJson,
+        quests: questsJson,
       }),
     ).toThrow(/nothing/);
   });

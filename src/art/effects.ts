@@ -125,3 +125,33 @@ export function drawChest(open: boolean): PixelCanvas {
   p.outline();
   return p;
 }
+
+/** Монолит: тёмный обелиск со светящимися трещинами. Кадр 1 — разбит. */
+export function drawMonolith(broken: boolean): PixelCanvas {
+  const p = new PixelCanvas(24, 56);
+  if (broken) {
+    // Обломки у основания, свет ушёл
+    p.rect(3, 40, 18, 15, 'nullDark');
+    p.rect(3, 40, 18, 1, 'nullMid');
+    p.rect(5, 30, 7, 10, 'nullDark');
+    p.rect(13, 34, 6, 6, 'nullDark');
+    p.rect(6, 31, 2, 9, 'nullMid');
+    p.set(9, 45, 'stone');
+    p.set(15, 48, 'stone');
+  } else {
+    p.rect(4, 6, 16, 49, 'nullDark');
+    p.rect(6, 2, 12, 5, 'nullDark');
+    p.rect(9, 0, 6, 3, 'nullDark');
+    p.rect(4, 6, 3, 49, 'nullMid');
+    p.rect(9, 0, 2, 3, 'nullMid');
+    // Трещины-руны
+    p.line(12, 10, 15, 18, 'nullGlow');
+    p.line(15, 18, 11, 26, 'nullGlow');
+    p.line(11, 26, 14, 34, 'nullGlow');
+    p.rect(10, 40, 5, 2, 'nullGlow');
+    p.set(12, 46, 'white');
+    p.set(13, 14, 'white');
+  }
+  p.outline();
+  return p;
+}
