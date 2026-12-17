@@ -31,6 +31,7 @@ export class EndingScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.ctx.audio.setTrack('menu');
     this.ctx = getContext(this);
     this.phase = 'wake';
     this.elapsed = 0;

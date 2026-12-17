@@ -45,6 +45,8 @@ export class MobManager {
   isSafe: (x: number, y: number) => boolean = () => false;
   /** Случайное появление мобов по биому (в подземелье выключено). */
   spawning = true;
+  /** Опасность (ночь): больше мобов рядом и чаще появляются. 1 — день. */
+  danger = 1;
   /** Удалять мобов далеко от героя (в подземелье выключено: мобы стоят в комнатах). */
   despawnFar = true;
 
@@ -107,7 +109,7 @@ export class MobManager {
   private trySpawn(player: Vec2, view: Phaser.Geom.Rectangle): void {
     let near = 0;
     for (const m of this.pool) if (!m.dead && !m.asleep) near++;
-    if (near >= TARGET_NEARBY || this.aliveCount >= MAX_MOBS) return;
+    if (near >= Math.round(TARGET_NEARBY * this.danger) || this.aliveCount >= MAX_MOBS) return;
     const a = this.rng.next() * Math.PI * 2;
     const r = this.rng.float(SPAWN_MIN, SPAWN_MAX) * TILE;
     const x = player.x + Math.cos(a) * r;
@@ -128,7 +130,7 @@ export class MobManager {
 
   update(dt: number, target: MobTarget, player: Vec2, view: Phaser.Geom.Rectangle, hooks: MobHooks): void {
     this.spawnAcc += dt;
-    if (this.spawning && this.spawnAcc >= SPAWN_INTERVAL) {
+    if (this.spawning && this.spawnAcc >= SPAWN_INTERVAL / this.danger) {
       this.spawnAcc = 0;
       this.trySpawn(player, view);
     }

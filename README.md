@@ -15,6 +15,7 @@ TypeScript + Vite + Phaser 3 (Arcade Physics). Вся графика рисуе�
 | 4. Инвентарь и уровни | Сумка с экипировкой и сравнением статов, расходники и быстрый слот лечения, опыт и уровни (до 25), 11 перков с рангами, окна для телефона (портрет и ландшафт) |
 | 5. Структуры | Деревни с жителями, дороги A* между деревнями, лагеря разбойников, руины, башни, святилища, входы в подземелья; подземелья (BSP-комнаты, сундуки, мини-босс); диалоги с выбором ответов, торговля, трактир (отдых и точка возрождения) |
 | 6. Квесты и сюжет | Пролог (имя героя, комната в 4:12), наставник Мерлин-Сэйв, три арены осколков и Монолит с тропами от первой деревни, 4 босса по 3 фазы с подсветкой зон удара, 6 типов поручений у старост, журнал, стрелка к цели на HUD и метка на мини-карте, финал с титрами и песочницей |
+| 7. Сохранения, сутки, звук | Главное меню (Продолжить, Новая игра с именем и seed, Настройки), пауза, полноэкранная карта с туманом, сохранение через платформу (seed + изменения, автосохранение), смена дня и ночи (9 минут на сутки, ночью больше мобов), дождь и туман, распорядок жителей, синтезированные звуки и музыка |
 
 ## Мир
 
@@ -101,9 +102,32 @@ npm run typecheck
 | Сумка | I | Кнопка с мешком под HUD | Кнопка с мешком под HUD |
 | Журнал поручений | J | Кнопка со свитком под HUD | Кнопка со свитком под HUD |
 | Выбор перка | P, затем 1–3 | Звезда под HUD | Звезда под HUD |
+| Карта мира | M | Клик по мини-карте | Касание мини-карты (перетаскивание — сдвиг, +/− — масштаб) |
+| Пауза и настройки | Esc (если окна закрыты) | Кнопка паузы под HUD | Кнопка паузы под HUD |
 | Закрыть окно | Esc | ✕ | ✕ |
 
-Esc не перехватывается (без `preventDefault`). Пауза по Esc появится вместе с меню паузы.
+Esc не перехватывается (без `preventDefault`): закрывает окно, а без открытых окон открывает паузу.
+
+## Сохранения
+
+- Только через `PlatformService.save/load`, формат JSON с полем `version` и миграциями (`src/systems/save/`).
+- Хранится seed и изменения относительно него: герой, квесты, открытые сундуки, побеждённые боссы, посещённые деревни,
+  туман карты (RLE + base64). Мир по seed строится заново. Типичный размер 2–20 КБ, тест проверяет < 500 КБ даже
+  для полностью открытой карты; при превышении 3 МБ туман отбрасывается.
+- `SaveManager` ждёт `load()` до первой записи. Автосохранение: после значимых событий (квест, уровень, сундук, босс,
+  деревня, отдых, выход из подземелья), раз в минуту и при паузе платформы.
+- Настройки (громкость музыки и эффектов, размер интерфейса, язык) лежат в том же сохранении.
+
+## Сутки, погода, звук
+
+- Сутки длятся 9 минут (`src/systems/dayNight.ts`). Ночью темно вокруг светлого пятна у героя и мобов до ×1,5.
+- Погода (ясно, дождь, туман) выбирается по seed блоками по 6 игровых часов, первые 12 часов всегда ясно.
+- Жители днём гуляют по деревне, вечером собираются у трактира, ночью уходят по домам. Торговец, староста и
+  трактирщик всегда на месте.
+- Звук: Web Audio (`src/audio/`), эффекты и музыка (меню, день, ночь, подземелье, босс) синтезируются кодом.
+  Включается после первого касания, подчиняется `isAudioEnabled` площадки и паузе. Своей кнопки «выключить звук» нет,
+  только ползунки музыки и эффектов в настройках.
+- В отладке (`?debug=1`) клавиша H перематывает время на 3 часа.
 
 ## Структура
 
@@ -111,18 +135,19 @@ Esc не перехватывается (без `preventDefault`). Пауза п
 src/
   main.ts              # вход: платформа, язык, Phaser, ресайз, пауза по событиям платформы
   platform/            # PlatformService, BasePlatform, LocalPlatform, createPlatform
-  scenes/              # Boot (генерация текстур), Prologue, Game (мир, герой, камера), UI (HUD и touch), Ending
-  systems/             # QuestState, QuestDirector, questBoard, BossFight, bossLogic, SiteManager, Dungeons, Chests, WorldChanges, dialog, trade, interact, I18n, display, context, debug, WorldView, combat (формулы), CombatSystem,
+  audio/               # AudioEngine, sfx (эффекты), music (процедурные петли)
+  scenes/              # Boot (генерация текстур), Menu, Prologue, Game (мир, герой, камера), UI (HUD и touch), Ending
+  systems/             # save/ (формат, миграции, снимок, кодек тумана), SaveManager, dayNight, settings, QuestState, QuestDirector, questBoard, BossFight, bossLogic, SiteManager, Dungeons, Chests, WorldChanges, dialog, trade, interact, I18n, display, context, debug, WorldView, combat (формулы), CombatSystem,
                        # HeroState, progression (уровни, перки), MobManager, mobBrain (ИИ), spawnTable,
                        # Projectiles, Drops, Effects, loot
   data/                # types и validate для data/*.json, gameData (загрузка с проверкой)
   world/               # rng, noise, biomes, chunk, WorldGen, ChunkStore, collision, Explored,
-                       # SitePlan, siteLayout, roads, dungeon, DungeonStore, TileWorld
+                       # SitePlan, siteLayout, roads, dungeon, DungeonStore, TileWorld, MapCache
   entities/            # Player, Mob, Npc
   input/               # InputHub (общее состояние ввода), moveVector (чистая математика)
   art/                 # palette, PixelCanvas, hero, tiles, mobs, items, effects, icons, textures
   ui/                  # TouchControls, Minimap, Hud, TopBar, DeathPanel, InventoryPanel, PerkPanel, DialogPanel, TradePanel,
-                       # JournalPanel, QuestTracker, BossBar, room (комната пролога и финала),
+                       # JournalPanel, QuestTracker, BossBar, MenuPanel, settingsMenu, newGameForm, MapPanel, SkyOverlay, room (комната пролога и финала),
                        # inventoryLayout и itemInfo (чистые функции), Button, safeArea
 data/                  # items.json, mobs.json, loot.json, perks.json, npcs.json, dialogues.json, bosses.json, quests.json, i18n/ru.json, i18n/en.json
 tests/                 # Vitest

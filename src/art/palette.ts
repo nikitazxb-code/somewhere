@@ -180,6 +180,10 @@ export const PALETTE = {
   npcYellow: 0xb89a4e,
   npcYellowDark: 0x917a3c,
   apron: 0xd8cfb8,
+  // Сутки и погода
+  night: 0x0c1230,
+  mist: 0xb8c0c4,
+  rain: 0x9fb8d0,
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;

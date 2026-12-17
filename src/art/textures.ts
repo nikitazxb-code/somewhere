@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PALETTE } from './palette';
 import { GAME_DATA } from '../data/gameData';
 import {
   drawArrow,
@@ -35,6 +36,7 @@ export const TEX = {
   puff: 'puff',
   chest: 'chest',
   monolith: 'monolith',
+  nightLight: 'nightLight',
 } as const;
 
 /** Текстура жителя по id. */
@@ -114,6 +116,7 @@ export function generateTextures(scene: Phaser.Scene): void {
     );
   addStrip(scene, TEX.chest, [drawChest(false), drawChest(true)]);
   addStrip(scene, TEX.monolith, [drawMonolith(false), drawMonolith(true)]);
+  addNightLight(scene);
   addStrip(scene, TEX.arrow, [drawArrow()]);
   addStrip(scene, TEX.fireball, [0, 1].map(drawFireball));
   addStrip(scene, TEX.spit, [drawSpit()]);
@@ -168,4 +171,33 @@ export function createAnimations(scene: Phaser.Scene): void {
       frameRate: 14,
       hideOnComplete: true,
     });
+}
+
+/** Пятно света ночью: прозрачный центр, к краям — цвет ночи. Ступенчатый, как пиксель-арт. */
+function addNightLight(scene: Phaser.Scene): void {
+  const SIZE = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const c = PALETTE.night;
+  const r = (c >> 16) & 0xff;
+  const g = (c >> 8) & 0xff;
+  const b = c & 0xff;
+  const img = ctx.createImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const d = Math.hypot(x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2) / (SIZE / 2);
+      // 6 ступеней прозрачности от центра к краю
+      const a = Math.min(1, Math.max(0, Math.floor(((d - 0.35) / 0.65) * 6) / 5));
+      const k = (y * SIZE + x) * 4;
+      img.data[k] = r;
+      img.data[k + 1] = g;
+      img.data[k + 2] = b;
+      img.data[k + 3] = Math.round(a * 255);
+    }
+  ctx.putImageData(img, 0, 0);
+  if (scene.textures.exists(TEX.nightLight)) scene.textures.remove(TEX.nightLight);
+  scene.textures.addCanvas(TEX.nightLight, canvas);
 }

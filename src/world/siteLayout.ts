@@ -79,6 +79,8 @@ export interface SiteLayout {
   entrance: Point | null;
   shrine: Point | null;
   inn: Point | null;
+  /** Двери жилых домов деревни (ночью жители уходят туда). */
+  homes: Point[];
   /** Арена: где появляется босс. */
   boss: (Point & { id: string }) | null;
   /** Монолит (финал). */
@@ -95,6 +97,7 @@ function emptyLayout(): SiteLayout {
     entrance: null,
     shrine: null,
     inn: null,
+    homes: [],
     boss: null,
     monolith: null,
   };
@@ -237,11 +240,17 @@ function village(site: Site, rng: Rng): SiteLayout {
       s.out.inn = { x: site.x + door.x, y: site.y + door.y };
       s.out.npcs.push({ ...s.at(door.x + 1, door.y), role: 'innkeeper', n: 0 });
       s.out.fires.push(s.at(door.x - 2, door.y));
-    } else if (rng.next() < 0.6)
-      s.object(sx > 0 ? x0 + w : x0 - 1, y0 + h - 1, rng.next() < 0.5 ? TileId.barrel : TileId.crate);
+    } else {
+      s.out.homes.push({ x: site.x + door.x, y: site.y + door.y });
+      if (rng.next() < 0.6)
+        s.object(sx > 0 ? x0 + w : x0 - 1, y0 + h - 1, rng.next() < 0.5 ? TileId.barrel : TileId.crate);
+    }
     const fw = rng.int(4, 5);
     const fx = sx > 0 ? x0 + w + 2 : x0 - 2 - fw;
-    if (Math.max(Math.abs(fx), Math.abs(fx + fw - 1)) <= r - 2 && rng.next() < 0.75) house(s, fx, y0, fw, 3);
+    if (Math.max(Math.abs(fx), Math.abs(fx + fw - 1)) <= r - 2 && rng.next() < 0.75) {
+      const d = house(s, fx, y0, fw, 3);
+      s.out.homes.push({ x: site.x + d.x, y: site.y + d.y });
+    }
   });
   // Огородики с изгородью по углам
   for (const [sx, sy] of quads) {

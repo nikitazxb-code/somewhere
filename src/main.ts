@@ -10,7 +10,10 @@ import { UIScene } from './scenes/UIScene';
 import { setContext, type GameContext } from './systems/context';
 import { DEBUG } from './systems/debug';
 import { canvasSize, getDpr } from './systems/display';
-import { resolveLang, setLang } from './systems/I18n';
+import { MenuScene } from './scenes/MenuScene';
+import { SaveManager } from './systems/SaveManager';
+import { AudioEngine } from './audio/AudioEngine';
+import { applySettings } from './systems/settings';
 import { parseSeed } from './world/rng';
 
 /** Запрещаем жесты браузера на игровом поле: масштаб, прокрутку, меню. */
@@ -27,19 +30,27 @@ async function boot(): Promise<void> {
   blockBrowserGestures();
   const platform = createPlatform();
   await platform.init();
-  setLang(resolveLang(platform.language()));
   // Заставка из index.html уже на экране
   requestAnimationFrame(() => platform.firstFrameReady());
+  // Сохранение читаем до любой записи и до меню («Продолжить»)
+  const saves = new SaveManager(platform);
+  await saves.load();
 
+  // Seed задаёт меню; параметр ?seed= — для отладки
+  const seedText = new URLSearchParams(location.search).get('seed') ?? 'eldoria';
   const ctx: GameContext = {
     platform,
     input: new InputHub(detectInitialScheme()),
     dpr: getDpr(),
     uiScale: 1,
-    // Seed поляны; выбор seed в меню появится на этапе 2
-    seed: parseSeed(new URLSearchParams(location.search).get('seed') ?? 'eldoria'),
+    seed: parseSeed(seedText),
+    seedText,
     heroName: '',
+    saves,
+    audio: new AudioEngine(platform),
+    resume: null,
   };
+  applySettings(ctx);
 
   const size = canvasSize(window.innerWidth, window.innerHeight, ctx.dpr);
   const game = new Phaser.Game({
@@ -57,7 +68,7 @@ async function boot(): Promise<void> {
     input: { activePointers: 3 },
     scale: { mode: Phaser.Scale.NONE, zoom: 1 / ctx.dpr },
     physics: { default: 'arcade', arcade: { debug: false } },
-    scene: [BootScene, PrologueScene, GameScene, UIScene, EndingScene],
+    scene: [BootScene, MenuScene, PrologueScene, GameScene, UIScene, EndingScene],
   });
   setContext(game, ctx);
 
@@ -65,8 +76,18 @@ async function boot(): Promise<void> {
   platform.onPause(() => {
     ctx.input.reset();
     game.loop.sleep();
+    ctx.audio.pause();
+    // При паузе площадки — сохранить прогресс
+    void saves.flush();
   });
-  platform.onResume(() => game.loop.wake());
+  platform.onResume(() => {
+    game.loop.wake();
+    ctx.audio.resume();
+  });
+  // Звук стартует только после первого касания или клавиши игрока
+  const unlock = () => ctx.audio.unlock();
+  for (const ev of ['pointerdown', 'keydown', 'touchend'])
+    document.addEventListener(ev, unlock, { capture: true, passive: true });
 
   // Ресайз и поворот: меняем буфер canvas, состояние игры сохраняется
   let pending = false;

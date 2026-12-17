@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { TEX } from '../art/textures';
 import { TILE } from '../art/tiles';
 import { GAME_DATA } from '../data/gameData';
+import { phaseAt, type DayPhase } from './dayNight';
 import type { NpcDef } from '../data/types';
 import { Npc } from '../entities/Npc';
 import type { Vec2 } from '../input/moveVector';
@@ -20,6 +21,8 @@ const DEACTIVATE = 52;
 const CHECK_INTERVAL = 0.5;
 /** Радиус прогулки жителя в тайлах. */
 const VILLAGER_ROAM = 6;
+/** Сколько секунд житель идёт домой, прежде чем исчезнуть за дверью. */
+const HOMEWARD_TIME = 14;
 
 export interface SiteHooks {
   talk(npc: Npc, site: Site): void;
@@ -34,6 +37,8 @@ export interface SiteHooks {
   monolith(): void;
   /** Потерявшийся житель и квестовый сундук на площадке. */
   extras(site: Site): { lost: boolean; chest: { id: string; table: string } | null };
+  /** Час суток (распорядок жителей). */
+  hour(): number;
 }
 
 interface ActiveSite {
@@ -45,6 +50,10 @@ interface ActiveSite {
   lost: Npc | null;
   questChest: string | null;
   monolith: Phaser.GameObjects.Image | null;
+  /** Часть суток, по которой расставлены жители. */
+  phase: DayPhase | null;
+  /** Жители, идущие домой (ночь): сколько ещё ждать, прежде чем «зайти». */
+  homeward: Map<Npc, number>;
 }
 
 /** Название деревни: из списка в i18n по номеру площадки. */
@@ -90,6 +99,13 @@ export class SiteManager {
     for (const a of this.active.values()) {
       for (const n of a.npcs) n.update(dt, this.rng, blocked);
       a.lost?.update(dt, this.rng, blocked);
+      for (const [n, left] of a.homeward) {
+        const t = left - dt;
+        if (t <= 0 || n.distanceHome() < TILE) {
+          n.setAway(true);
+          a.homeward.delete(n);
+        } else a.homeward.set(n, t);
+      }
     }
   }
 
@@ -104,7 +120,11 @@ export class SiteManager {
       }
     for (const site of this.plan.sitesNear(Math.floor(tx), Math.floor(ty), ACTIVATE))
       if (!this.active.has(site.id)) this.activate(site);
-    for (const a of this.active.values()) this.syncExtras(a);
+    const phase = phaseAt(this.hooks.hour());
+    for (const a of this.active.values()) {
+      this.syncExtras(a);
+      if (a.phase !== phase) this.schedule(a, phase, false);
+    }
     const village = this.plan.siteAt(Math.floor(tx), Math.floor(ty), 0, 'village');
     if (village && village.id !== this.lastVillage) {
       this.changes.visitedVillages.add(village.id);
@@ -115,7 +135,17 @@ export class SiteManager {
 
   private activate(site: Site): void {
     const layout = this.plan.layout(site);
-    const a: ActiveSite = { site, layout, npcs: [], fires: [], lost: null, questChest: null, monolith: null };
+    const a: ActiveSite = {
+      site,
+      layout,
+      npcs: [],
+      fires: [],
+      lost: null,
+      questChest: null,
+      monolith: null,
+      phase: null,
+      homeward: new Map(),
+    };
     for (const n of layout.npcs) {
       const def = this.npcFor(n.role, n.n, site);
       if (!def) continue;
@@ -148,6 +178,47 @@ export class SiteManager {
     }
     this.active.set(site.id, a);
     this.syncExtras(a);
+    this.schedule(a, phaseAt(this.hooks.hour()), true);
+  }
+
+  /**
+   * Распорядок селян: днём гуляют по деревне, вечером у трактира, ночью по домам.
+   * instant — площадка только появилась: сразу на месте, без прогулки.
+   */
+  private schedule(a: ActiveSite, phase: DayPhase, instant: boolean): void {
+    a.phase = phase;
+    a.homeward.clear();
+    const homes = a.layout.homes;
+    const inn = a.layout.inn;
+    const center = { x: (a.site.x + 0.5) * TILE, y: (a.site.y + 0.5) * TILE };
+    const front = (p: { x: number; y: number }, dx = 0) => ({
+      x: (p.x + 0.5 + dx) * TILE,
+      y: (p.y + 1.6) * TILE,
+    });
+    let i = 0;
+    for (const n of a.npcs) {
+      if (n.def.role !== 'villager') continue;
+      const door = homes.length ? front(homes[i % homes.length] as { x: number; y: number }) : center;
+      if (phase === 'night') {
+        n.setHome(door, TILE * 0.5);
+        if (instant || n.away) {
+          n.placeAt(door);
+          n.setAway(true);
+        } else a.homeward.set(n, HOMEWARD_TIME);
+      } else {
+        // Утром выходят из своих дверей
+        if (n.away) {
+          n.placeAt(door);
+          n.setAway(false);
+        }
+        if (phase === 'evening' && inn) {
+          const spot = front(inn, (i % 3) - 1);
+          n.setHome(spot, TILE * 2);
+          if (instant) n.placeAt(spot);
+        } else n.setHome(center, VILLAGER_ROAM * TILE);
+      }
+      i++;
+    }
   }
 
   /** Потерявшийся и квестовый сундук появляются и исчезают вместе с поручением. */
@@ -201,7 +272,8 @@ export class SiteManager {
   interactables(): Interactable[] {
     const out: Interactable[] = [];
     for (const a of this.active.values()) {
-      a.npcs.forEach((npc, i) =>
+      a.npcs.forEach((npc, i) => {
+        if (npc.away) return;
         out.push({
           key: `npc${a.site.id}-${i}`,
           x: npc.x,
@@ -210,8 +282,8 @@ export class SiteManager {
           hint: 'hint.talk',
           params: { name: `npc.${npc.def.id}` },
           act: () => this.hooks.talk(npc, a.site),
-        }),
-      );
+        });
+      });
       const e = a.layout.entrance;
       if (e)
         out.push({

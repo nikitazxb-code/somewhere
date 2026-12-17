@@ -52,6 +52,8 @@ export interface BossHooks {
   /** Можно ли сейчас драться с этим боссом (побеждён, нужны осколки). */
   canFight(bossId: string): boolean;
   notify(key: string, params?: Record<string, string | number>): void;
+  /** Замах босса (звук телеграфа). */
+  windup(): void;
 }
 
 /** Бои с боссами на аренах: фазы, телеграф зон, рывки, веер снарядов, призыв. */
@@ -222,6 +224,7 @@ export class BossFight {
     const body = { x: f.mob.cx, y: f.mob.cy };
     const zones = attackZones(attack, body, hero, () => this.rng.next());
     f.state = { kind: 'windup', attack, zones, t: attack.windup, total: attack.windup };
+    this.hooks.windup();
   }
 
   private resolve(f: Fight, a: BossAttack, zones: Zone[], hero: Vec2): void {

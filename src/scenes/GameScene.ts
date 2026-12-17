@@ -26,14 +26,14 @@ import { MobManager } from '../systems/MobManager';
 import { Projectiles } from '../systems/Projectiles';
 import { mobsForBiome, pickWeighted } from '../systems/spawnTable';
 import { WorldView } from '../systems/WorldView';
-import { CHUNK } from '../world/chunk';
+import { CHUNK, tileToChunk } from '../world/chunk';
 import { ChunkStore } from '../world/ChunkStore';
 import { boxBlocked, moveBox } from '../world/collision';
 import { Explored } from '../world/Explored';
 import { mix32, Rng } from '../world/rng';
 import { WorldGen } from '../world/WorldGen';
 import type { TileWorld } from '../world/TileWorld';
-import type { Site } from '../world/siteLayout';
+import { ARENA_BOSS, type Site } from '../world/siteLayout';
 import { Chests } from '../systems/Chests';
 import { Dungeons } from '../systems/Dungeons';
 import { nearestInteractable, type Interactable } from '../systems/interact';
@@ -43,12 +43,36 @@ import { WorldChanges } from '../systems/WorldChanges';
 import { BossFight } from '../systems/BossFight';
 import { QuestDirector, type CustomTalk, type QuestTarget } from '../systems/QuestDirector';
 import { QuestState } from '../systems/QuestState';
+import { darkness, DAY_SECONDS, hourAt, spawnMultiplier, weatherAt } from '../systems/dayNight';
+import type { SkyState } from '../ui/SkyOverlay';
+import { MapCache, MAP_SIDE, MAP_STEP } from '../world/MapCache';
+import type { MapMarker, MapWorld } from '../ui/MapPanel';
+import type { GameSave } from '../systems/save/saveFormat';
+import {
+  applyChanges,
+  applyExplored,
+  applyHero,
+  applyQuests,
+  exploredToSave,
+  heroToSave,
+  sideToSave,
+} from '../systems/save/snapshot';
 import { Npc } from '../entities/Npc';
 
 type KeyMap = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
 /** Радиус открытия тумана вокруг героя (в тайлах). */
 const REVEAL_RADIUS = 11;
+const AUTOSAVE_SECONDS = 60;
+/** Сообщения, на которые звучит короткая мелодия. */
+const QUEST_JINGLES = new Set([
+  'quest.accepted',
+  'quest.done',
+  'quest.shard',
+  'quest.readyBack',
+  'boss.down',
+  'toast.bossDown',
+]);
 /** Дистанция взаимодействия с костром (пиксели мира). */
 const CAMPFIRE_REACH = 26;
 /** Разговор с жителем: данные для окна диалога. */
@@ -113,6 +137,11 @@ export class GameScene extends Phaser.Scene {
   director!: QuestDirector;
   bossFight!: BossFight;
   private mentor!: Npc;
+  /** Игровое время с начала игры, с (сутки и погода). */
+  gameTime = 0;
+  /** Сводки чанков для полноэкранной карты. */
+  readonly mapCache = new MapCache();
+  private autosaveAcc = 0;
 
   constructor() {
     super('Game');
@@ -122,6 +151,7 @@ export class GameScene extends Phaser.Scene {
     this.ctx = getContext(this);
     const gen = new WorldGen(this.ctx.seed);
     const store = new ChunkStore(gen);
+    store.onGenerated = (c) => this.mapCache.add(c);
     this.surfaceExplored = new Explored();
     this.world = { gen, store, tiles: store, explored: this.surfaceExplored, playerTile: { ...gen.spawn } };
     this.view = new WorldView(this, store);
@@ -139,7 +169,20 @@ export class GameScene extends Phaser.Scene {
     this.campfire.play('campfire');
     this.respawnPoint = { x: fx, y: fy + TILE * 1.5 };
 
-    this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
+    // Продолжение: состояние из сохранения, мир — из seed
+    const saved = this.ctx.resume;
+    let start = this.respawnPoint;
+    if (saved) {
+      applyHero(this.hero, saved.hero);
+      applyChanges(this.changes, saved.chests, saved.bosses, saved.villages);
+      applyQuests(this.quests, saved.main, saved.shards, saved.side, saved.tracked);
+      applyExplored(this.surfaceExplored, saved.explored);
+      this.respawnPoint = saved.respawn;
+      this.gameTime = saved.time;
+      start = saved.pos;
+      this.world.playerTile = { x: Math.floor(start.x / TILE), y: Math.floor(start.y / TILE) };
+    }
+    this.player = new Player(this, start.x, start.y);
     this.mobs = new MobManager(this, store, this.rng);
     this.effects = new Effects(this);
     this.mobs.safePoints = [{ x: fx, y: fy }];
@@ -155,10 +198,12 @@ export class GameScene extends Phaser.Scene {
       (key, params) => this.notify(key, params),
     );
     this.combat.onPlayerDeath = () => this.onDeath();
+    this.combat.onSound = (s) => this.ctx.audio.play(s);
     this.combat.onMobKilled = (m) => {
       if (this.dungeons.onKilled(m)) this.notify('toast.bossDown');
       const boss = this.bossFight.onKilled(m);
       if (boss) {
+        this.ctx.saves.request();
         this.changes.defeatedBosses.add(boss);
         this.notify('boss.down', { name: `mob.${m.def.id}` });
         this.director.onBossKilled(boss);
@@ -167,6 +212,7 @@ export class GameScene extends Phaser.Scene {
     };
     this.chests = new Chests(this, this.changes, (table, x, y) => {
       this.effects.puff(x, y, 0.8);
+      this.ctx.audio.play('chest');
       // Квестовый сундук: предмет сразу в сумку
       if (table.startsWith('quest:')) {
         const item = table.slice(6);
@@ -176,6 +222,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.combat.dropLoot(table, x, y);
       this.notify('toast.chestOpened');
+      this.ctx.saves.request();
     });
     // Наставник у костра старта
     const mentorDef = GAME_DATA.npcs.get('mentor');
@@ -195,6 +242,7 @@ export class GameScene extends Phaser.Scene {
     this.bossFight = new BossFight(this, this.mobs, this.combat, this.effects, this.rng, {
       canFight: (id) => this.director.canFight(id, this.changes.defeatedBosses.has(id)),
       notify: (key, params) => this.notify(key, params),
+      windup: () => this.ctx.audio.play('telegraph'),
     });
     this.dungeons = new Dungeons(this.ctx.seed, this.changes);
     this.sites = new SiteManager(this, gen.sites, this.ctx.seed, this.changes, this.chests, this.rng, {
@@ -209,14 +257,22 @@ export class GameScene extends Phaser.Scene {
       enterVillage: (site) => {
         this.notify('village.welcome', { name: villageName(this.ctx.seed, site) });
         this.director.onEnterVillage();
+        this.ctx.saves.request();
       },
       arm: (site, id, spot) => this.bossFight.arm(site, id, spot),
       disarm: (site) => this.bossFight.disarm(site),
       monolith: () => this.director.monolith(),
       extras: (site) => this.director.extras(site),
+      hour: () => this.hour,
     });
     this.mobs.isSafe = (x, y) => !this.dungeons.current && this.sites.isSafe(x, y);
+    if (this.quests.main === 'done') this.sites.breakMonolith();
+    // Автосохранение после значимого прогресса
+    const saves = this.ctx.saves;
+    this.quests.changed.on(() => saves.request());
     this.hero.leveledUp.on((lv) => {
+      saves.request();
+      this.ctx.audio.play('levelup');
       this.notify('toast.levelUp', { n: lv });
       this.effects.puff(this.player.x, this.player.cy, 1.4);
     });
@@ -234,7 +290,11 @@ export class GameScene extends Phaser.Scene {
       this.sites.clear();
       this.chests.remove();
       this.bossFight.destroy();
+      if (saves.gameSource) void saves.flush();
+      saves.gameSource = null;
     });
+    saves.gameSource = () => this.snapshot();
+    saves.request();
 
     // Видимые чанки строятся сразу, чтобы первый кадр был без дыр
     this.view.update(this.cameras.main.worldView, Infinity);
@@ -245,6 +305,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Сообщение в ленту интерфейса. Параметр name — ключ i18n, переводится здесь. */
   notify(key: string, params?: Record<string, string | number>): void {
+    if (QUEST_JINGLES.has(key)) this.ctx.audio.play('quest');
     const p = params ? { ...params } : undefined;
     if (p && typeof p.name === 'string') p.name = t(p.name);
     this.events.emit('toast', t(key, p));
@@ -282,6 +343,10 @@ export class GameScene extends Phaser.Scene {
       });
       kb.addKey(K.G).on('down', () => {
         this.player.god = !this.player.god;
+      });
+      // Перемотка суток на 3 часа
+      kb.addKey(K.H).on('down', () => {
+        this.gameTime += DAY_SECONDS / 8;
       });
       kb.addKey(K.N).on('down', () => {
         const p = this.cursorWorld();
@@ -356,6 +421,23 @@ export class GameScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     const dt = Math.min(deltaMs, 100) / 1000;
     const input = this.ctx.input;
+    this.gameTime += dt;
+    this.mobs.danger = this.dungeons.current ? 1 : spawnMultiplier(this.hour);
+    this.ctx.audio.setTrack(
+      this.bossFight.active
+        ? 'boss'
+        : this.dungeons.current
+          ? 'dungeon'
+          : darkness(this.hour) > 0.5
+            ? 'night'
+            : 'day',
+    );
+    // Страховка: раз в минуту, даже если ничего значимого не случилось
+    this.autosaveAcc += dt;
+    if (this.autosaveAcc >= AUTOSAVE_SECONDS) {
+      this.autosaveAcc = 0;
+      this.ctx.saves.request();
+    }
 
     const k = this.keys;
     input.keys = k
@@ -492,6 +574,7 @@ export class GameScene extends Phaser.Scene {
       this.engage = null;
     }
     this.player.dodge(dir);
+    this.ctx.audio.play('dodge');
   }
 
   /** Предложение перков на выбор (пусто, если выбирать нечего). */
@@ -513,8 +596,10 @@ export class GameScene extends Phaser.Scene {
   useItem(id: string): void {
     if (this.player.dead) return;
     const r = this.hero.useItem(id);
-    if (r === 'ok') this.notify('toast.used', { name: `item.${id}` });
-    else if (r === 'full') this.notify('toast.hpFull');
+    if (r === 'ok') {
+      this.ctx.audio.play('heal');
+      this.notify('toast.used', { name: `item.${id}` });
+    } else if (r === 'full') this.notify('toast.hpFull');
   }
 
   /** Все цели кнопки действия в текущем мире. */
@@ -626,12 +711,134 @@ export class GameScene extends Phaser.Scene {
     const def = GAME_DATA.items.get(id);
     if (!def) return;
     const r = buy(this.hero, def);
+    if (r === 'ok') this.ctx.audio.play('coin');
     this.notify(r === 'ok' ? 'trade.bought' : 'trade.noGold', { name: `item.${id}` });
   }
 
   sellItem(id: string): void {
     const def = GAME_DATA.items.get(id);
-    if (def && sell(this.hero, def) === 'ok') this.notify('trade.sold', { name: `item.${id}` });
+    if (def && sell(this.hero, def) === 'ok') {
+      this.ctx.audio.play('coin');
+      this.notify('trade.sold', { name: `item.${id}` });
+    }
+  }
+
+  /** Час суток 0–24. */
+  get hour(): number {
+    return hourAt(this.gameTime);
+  }
+
+  /** Ночь и погода для неба; в подземелье всегда полумрак и без погоды. */
+  sky(): SkyState {
+    const cam = this.cameras.main;
+    const light = {
+      x: (this.player.x - cam.worldView.x) * cam.zoom,
+      y: (this.player.cy - cam.worldView.y) * cam.zoom,
+    };
+    if (this.dungeons.current) return { dark: 0.6, weather: 'clear', light };
+    return { dark: darkness(this.hour), weather: weatherAt(this.ctx.seed, this.gameTime), light };
+  }
+
+  /** Данные для полноэкранной карты: поверхность (сводки чанков) или подземелье. */
+  mapWorld(): MapWorld {
+    const me = { x: Math.floor(this.player.x / TILE), y: Math.floor(this.player.y / TILE) };
+    const markers: MapMarker[] = [];
+    const visit = this.dungeons.current;
+    if (visit) {
+      const st = visit.store;
+      const ex = this.world.explored;
+      markers.push({ ...me, kind: 'player' });
+      return {
+        step: 0.5,
+        center: me,
+        markers,
+        ensure: () => false,
+        sample: (tx, ty) => {
+          if (!ex.isExplored(tx, ty)) return -1;
+          const o = st.objectAt(tx, ty);
+          return o >= 0 ? o : st.groundAt(tx, ty);
+        },
+      };
+    }
+    const plan = this.world.gen.sites;
+    for (const id of this.changes.visitedVillages) {
+      const v = plan.sites[id];
+      if (v) markers.push({ x: v.x, y: v.y, kind: 'village' });
+    }
+    // Арены видны, только если их место открыто
+    for (const [kind, site] of plan.quest) {
+      if (!this.surfaceExplored.isExplored(site.x, site.y)) continue;
+      const boss = ARENA_BOSS[kind];
+      if (kind === 'monolith') markers.push({ x: site.x, y: site.y, kind: 'monolith' });
+      else
+        markers.push({
+          x: site.x,
+          y: site.y,
+          kind: this.changes.defeatedBosses.has(boss) ? 'arenaDone' : 'arena',
+        });
+    }
+    const target = this.questTarget();
+    if (target && Number.isFinite(target.x))
+      markers.push({ x: target.x / TILE, y: target.y / TILE, kind: 'target' });
+    markers.push({ ...me, kind: 'player' });
+    const ex = this.surfaceExplored;
+    const missing = new Set<number>();
+    const store = this.world.store;
+    return {
+      step: MAP_STEP,
+      center: me,
+      markers,
+      sample: (tx, ty) => {
+        if (!ex.isExplored(tx, ty)) return -1;
+        const cx = tileToChunk(tx);
+        const cy = tileToChunk(ty);
+        const s = this.mapCache.get(cx, cy);
+        if (!s) {
+          missing.add(cx * 1024 + cy);
+          return -1;
+        }
+        const lx = Math.floor((tx - cx * CHUNK) / MAP_STEP);
+        const ly = Math.floor((ty - cy * CHUNK) / MAP_STEP);
+        return s[ly * MAP_SIDE + lx] ?? -1;
+      },
+      // Сводки чанков из сохранения: догенерировать с бюджетом времени на кадр
+      ensure: (budgetMs) => {
+        if (missing.size === 0) return false;
+        const t0 = performance.now();
+        let added = false;
+        for (const k of missing) {
+          missing.delete(k);
+          store.get(Math.floor(k / 1024), k % 1024);
+          added = true;
+          if (performance.now() - t0 > budgetMs) break;
+        }
+        return added;
+      },
+    };
+  }
+
+  /** Снимок для сохранения: seed и изменения относительно него. */
+  snapshot(): GameSave {
+    // В подземелье сохраняемся у входа: подземелье пересоздаётся из seed
+    const pos = this.dungeons.current?.back ?? { x: this.player.x, y: this.player.y };
+    const q = this.quests;
+    return {
+      seed: this.ctx.seed,
+      seedText: this.ctx.seedText,
+      name: this.ctx.heroName,
+      time: Math.round(this.gameTime * 10) / 10,
+      pos: { x: Math.round(pos.x), y: Math.round(pos.y) },
+      respawn: { x: Math.round(this.respawnPoint.x), y: Math.round(this.respawnPoint.y) },
+      hero: heroToSave(this.hero),
+      main: q.main,
+      shards: [...q.shards],
+      tracked: q.tracked,
+      side: sideToSave(q),
+      chests: [...this.changes.openedChests],
+      bosses: [...this.changes.defeatedBosses],
+      villages: [...this.changes.visitedVillages],
+      explored: exploredToSave(this.surfaceExplored),
+    };
   }
 
   /** Отдых в трактире: полное здоровье и новая точка возрождения. */
@@ -640,6 +847,7 @@ export class GameScene extends Phaser.Scene {
     const inn = this.sites.innOf(site);
     if (inn) this.respawnPoint = inn;
     this.notify('toast.innRest');
+    this.ctx.saves.request();
   }
 
   /** Сменить тайловый мир: вид, мобы, бой, туман. */
@@ -686,6 +894,7 @@ export class GameScene extends Phaser.Scene {
     this.teleport(back.x, back.y);
     this.afterTeleport();
     if (!silent) this.notify('toast.dungeonOut');
+    this.ctx.saves.request();
   }
 
   /** После резкой смены места: камера и чанки без задержки. */
@@ -731,6 +940,7 @@ export class GameScene extends Phaser.Scene {
     this.ctx.input.reset();
     this.updateCamera();
     this.events.emit('player-respawned');
+    this.ctx.saves.request();
   }
 
   /** После обновления: визуал героя, камера, догрузка чанков. */

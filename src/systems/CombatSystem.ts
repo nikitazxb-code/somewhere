@@ -1,3 +1,4 @@
+import type { Sfx } from '../audio/sfx';
 import { GAME_DATA } from '../data/gameData';
 import type { ItemDef, ProjectileKind } from '../data/types';
 import type { Mob } from '../entities/Mob';
@@ -94,6 +95,9 @@ export class CombatSystem {
   }
 
   /** Атака героя в направлении dir. */
+  /** Звук события боя (задаёт сцена; по умолчанию тишина). */
+  onSound: (s: Sfx) => void = () => undefined;
+
   playerAttack(dir: Vec2): boolean {
     const w = this.hero.weapon;
     if (!this.player.attackReady) return false;
@@ -105,6 +109,7 @@ export class CombatSystem {
     const d = normalize(Math.hypot(dir.x, dir.y) > 0.01 ? dir : { x: 0, y: 1 });
     const c = this.center;
     const power = this.hero.attackPower();
+    this.onSound(w.type === 'melee' ? 'swing' : 'shoot');
     if (w.type === 'melee') {
       this.mobs.forEachActive((m) => {
         if (inArc(m.cx - c.x, m.cy - c.y, d.x, d.y, w.range + m.radius, w.arc)) this.damageMob(m, power, c);
@@ -127,7 +132,10 @@ export class CombatSystem {
   private damageMob(m: Mob, power: number, from: Vec2): void {
     if (m.dead || m.invuln > 0) return;
     const { amount } = rollDamage({ weapon: power, levelBonus: 0, armor: m.def.armor }, this.rand);
-    if (m.hurt(amount, from)) this.killMob(m);
+    if (m.hurt(amount, from)) {
+      this.onSound('kill');
+      this.killMob(m);
+    } else this.onSound('hit');
   }
 
   private killMob(m: Mob): void {
@@ -189,7 +197,9 @@ export class CombatSystem {
     if (this.player.invulnerable) return;
     const { amount } = rollDamage({ weapon: power, levelBonus: 0, armor: this.hero.armorValue() }, this.rand);
     this.player.hurt(from);
+    this.onSound('hurt');
     if (this.hero.takeDamage(amount)) {
+      this.onSound('death');
       this.player.die();
       this.effects.puff(this.player.x, this.player.cy);
       this.projectiles.clear();
@@ -208,9 +218,11 @@ export class CombatSystem {
     this.drops.update(dt, this.player.dead ? null : { x: this.player.x, y: this.player.y - 3 }, (d) => {
       if (d.item === null) {
         this.hero.addGold(d.count);
+        this.onSound('coin');
         this.notify('toast.gold', { n: d.count });
         return;
       }
+      this.onSound('pickup');
       this.pickItem(d.item, d.count);
     });
   }

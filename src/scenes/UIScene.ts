@@ -5,6 +5,11 @@ import { TradePanel } from '../ui/TradePanel';
 import { BossBar } from '../ui/BossBar';
 import { JournalPanel } from '../ui/JournalPanel';
 import { QuestTracker } from '../ui/QuestTracker';
+import { MapPanel } from '../ui/MapPanel';
+import { SkyOverlay } from '../ui/SkyOverlay';
+import { MenuPanel, type MenuRow } from '../ui/MenuPanel';
+import { settingsRows, settingValue, stepSetting } from '../ui/settingsMenu';
+import { applySettings } from '../systems/settings';
 import { TILE } from '../art/tiles';
 import type { TalkRequest } from './GameScene';
 import type { CustomTalk } from '../systems/QuestDirector';
@@ -47,6 +52,11 @@ export class UIScene extends Phaser.Scene {
   private dialog!: DialogPanel;
   private trade!: TradePanel;
   private journal!: JournalPanel;
+  private pause!: MenuPanel;
+  private pauseScreen: 'pause' | 'settings' = 'pause';
+  private map!: MapPanel;
+  private sky!: SkyOverlay;
+  private mmRect = { x: 0, y: 0, size: 0 };
   private tracker!: QuestTracker;
   private bossBar!: BossBar;
   private bossMob: { hp: number; def: { hp: number }; dead: boolean } | null = null;
@@ -100,7 +110,14 @@ export class UIScene extends Phaser.Scene {
       },
       close: () => this.closeModal(),
     });
+    this.sky = new SkyOverlay(this);
     this.tracker = new QuestTracker(this);
+    this.pause = new MenuPanel(this, {
+      select: (id) => this.onPauseSelect(id),
+      step: (id, dir) => this.onSettingStep(id, dir),
+      close: () => this.onPauseSelect('back'),
+    });
+    this.map = new MapPanel(this, { close: () => this.closeModal() });
     this.bossBar = new BossBar(this);
     const offBossStart = game.bossFight.started.on((m) => {
       this.bossMob = m;
@@ -229,6 +246,7 @@ export class UIScene extends Phaser.Scene {
 
     const u = this.unit;
     const mm = this.minimap.layout(w, u, this.safe.top, this.safe.right);
+    this.mmRect = mm;
     const maxWrapCss = Math.min(560, w / u - 32);
     for (const txt of [this.toast, this.debugText]) if (txt) this.styleText(txt, maxWrapCss);
     // Подсказка сверху по центру, если помещается между краем и мини-картой, иначе под ней
@@ -251,6 +269,8 @@ export class UIScene extends Phaser.Scene {
     this.dialog.layout(w, h, u, this.safe);
     this.trade.layout(w, h, u, this.safe);
     this.journal.layout(w, h, u, this.safe);
+    this.pause.layout(w, h, u, this.safe);
+    this.map.layout(w, h, u, this.safe);
     this.tracker.layout(
       Math.round(this.safe.left + 12 * u),
       Math.round(this.topBar.bottom + 22 * u),
@@ -322,6 +342,13 @@ export class UIScene extends Phaser.Scene {
       modal.down(p.x, p.y);
       return;
     }
+    // Касание мини-карты открывает полную карту
+    const mm = this.mmRect;
+    if (!this.death.visible && p.x >= mm.x && p.y >= mm.y && p.x <= mm.x + mm.size && p.y <= mm.y + mm.size) {
+      hub.setScheme(p.wasTouch ? 'touch' : 'mouse');
+      this.openModal('map');
+      return;
+    }
     if (!this.death.visible && this.topBarPointer === null && this.topBar.down(p.x, p.y)) {
       this.topBarPointer = p.id;
       if (p.wasTouch) hub.setScheme('touch');
@@ -350,6 +377,10 @@ export class UIScene extends Phaser.Scene {
 
   private onMove(p: Phaser.Input.Pointer): void {
     const hub = this.ctx.input;
+    if (this.map.visible) {
+      if (p.isDown) this.map.move(p.x, p.y);
+      return;
+    }
     if (p.wasTouch) {
       this.controls.handleMove(p);
       return;
@@ -385,7 +416,10 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** Открытое модальное окно (оно забирает весь ввод). */
-  private get modal(): InventoryPanel | PerkPanel | DialogPanel | TradePanel | JournalPanel | null {
+  private get modal():
+    InventoryPanel | PerkPanel | DialogPanel | TradePanel | JournalPanel | MenuPanel | MapPanel | null {
+    if (this.map.visible) return this.map;
+    if (this.pause.visible) return this.pause;
     if (this.journal.visible) return this.journal;
     if (this.trade.visible) return this.trade;
     if (this.dialog.visible) return this.dialog;
@@ -403,9 +437,23 @@ export class UIScene extends Phaser.Scene {
       if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') this.choose('campfire');
       return;
     }
-    // Esc закрывает окно; preventDefault не вызываем
+    if (this.pause.visible) {
+      this.pause.key(e);
+      return;
+    }
+    if (this.map.visible) {
+      if (e.code === 'Escape' || e.code === 'KeyM') this.closeModal();
+      else this.map.key(e);
+      return;
+    }
+    // Esc закрывает окно, а без окон открывает паузу; preventDefault не вызываем
     if (e.code === 'Escape') {
-      this.closeModal();
+      if (this.modalOpen) this.closeModal();
+      else this.openModal('pause');
+      return;
+    }
+    if (e.code === 'KeyM' && !this.modalOpen) {
+      this.openModal('map');
       return;
     }
     const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
@@ -432,9 +480,16 @@ export class UIScene extends Phaser.Scene {
   }
 
   /** Открыть окно: мир на паузе, ввод сброшен. */
-  private openModal(which: 'inventory' | 'perk' | 'journal'): void {
+  private openModal(which: 'inventory' | 'perk' | 'journal' | 'pause' | 'map'): void {
     if (this.death.visible || this.game2.isPlayerDead) return;
-    if (which === 'journal') {
+    // Из паузы можно перейти в карту или журнал: меню паузы прячется
+    this.pause.setVisible(false);
+    this.map.setVisible(false);
+    if (which === 'pause' || which === 'map') {
+      this.closeModal();
+      if (which === 'pause') this.showPause();
+      else this.map.open(this.game2.mapWorld());
+    } else if (which === 'journal') {
       this.inventory.setVisible(false);
       this.perks.setVisible(false);
       this.journal.open();
@@ -531,11 +586,59 @@ export class UIScene extends Phaser.Scene {
     this.dialog.setVisible(false);
     this.trade.setVisible(false);
     this.journal.setVisible(false);
+    this.pause.setVisible(false);
+    this.map.setVisible(false);
     this.talkSession = null;
     this.custom = null;
     this.ctx.input.reset();
     if (this.scene.isPaused('Game')) this.scene.resume('Game');
     this.controls.setVisible(this.ctx.input.scheme === 'touch' && !this.death.visible);
+  }
+
+  private showPause(): void {
+    this.pauseScreen = 'pause';
+    const rows: MenuRow[] = [
+      { kind: 'button', id: 'resume', text: t('menu.resume'), primary: true },
+      { kind: 'button', id: 'map', text: t('menu.map') },
+      { kind: 'button', id: 'journal', text: t('journal.title') },
+      { kind: 'button', id: 'settings', text: t('menu.settings') },
+    ];
+    this.pause.open(t('menu.pause'), rows);
+  }
+
+  private onPauseSelect(id: string): void {
+    this.ctx.audio.play('click');
+    if (id === 'resume') this.closeModal();
+    else if (id === 'map' || id === 'journal') this.openModal(id);
+    else if (id === 'settings') {
+      this.pauseScreen = 'settings';
+      this.pause.open(t('settings.title'), settingsRows(this.ctx.saves.file.settings));
+    } else if (id === 'back') {
+      if (this.pauseScreen === 'settings') {
+        void this.ctx.saves.flush();
+        this.showPause();
+      } else this.closeModal();
+    }
+  }
+
+  private onSettingStep(id: string, dir: -1 | 1): void {
+    const s = this.ctx.saves.file.settings;
+    if (!stepSetting(s, id, dir)) return;
+    applySettings(this.ctx);
+    if (id === 'lang') {
+      // Новый язык: интерфейс собирается заново, мир продолжает идти
+      void this.ctx.saves.flush();
+      this.closeModal();
+      this.scene.restart();
+      return;
+    }
+    if (id === 'ui') {
+      this.layout();
+      this.pause.open(t('settings.title'), settingsRows(s));
+      return;
+    }
+    this.pause.setValue(id, settingValue(s, id));
+    this.game.events.emit('settings-changed');
   }
 
   private onPerkChosen(id: string): void {
@@ -552,6 +655,10 @@ export class UIScene extends Phaser.Scene {
     this.controls.update();
     this.hud.update();
     this.topBar.update(delta / 1000);
+    this.map.update(delta / 1000);
+    // Небо стоит на месте, пока мир на паузе
+    if (!this.scene.isPaused('Game'))
+      this.sky.update(delta / 1000, this.scale.width, this.scale.height, this.unit, this.game2.sky());
     this.updateQuestUi(delta);
     if (this.feed.length) this.renderFeed();
     if (this.debugText) {
@@ -565,7 +672,8 @@ export class UIScene extends Phaser.Scene {
             `${t('debug.pos')}: ${tile.x}, ${tile.y}\n` +
             `${t('debug.scheme')}: ${this.ctx.input.scheme}  dpr ${this.ctx.dpr}\n` +
             `${t('debug.chunks')}: ${game.getLoadedChunkCount()} / ${game.world.store.size}  seed ${this.ctx.seed}\n` +
-            `${t('debug.mobs')}: ${game.debugInfo().mobs}  ${t('debug.god')}: ${game.debugInfo().god ? '+' : '-'}`,
+            `${t('debug.mobs')}: ${game.debugInfo().mobs}  ${t('debug.god')}: ${game.debugInfo().god ? '+' : '-'}\n` +
+            `${t('debug.time')}: ${Math.floor(game.hour)}:${String(Math.floor((game.hour % 1) * 60)).padStart(2, '0')}  ${t(`weather.${game.sky().weather}`)}  ${t('debug.save')}: ${Math.round(this.ctx.saves.lastSize / 1024)} KB`,
         );
       }
     }

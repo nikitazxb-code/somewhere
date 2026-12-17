@@ -5,6 +5,8 @@ import type { WorldGen } from './WorldGen';
 /** Кэш данных чанков с ограничением по количеству (LRU). */
 export class ChunkStore {
   private cache = new Map<number, ChunkData>();
+  /** Новый чанк сгенерирован (карта мира собирает по нему сводку). */
+  onGenerated: ((c: ChunkData) => void) | null = null;
 
   constructor(
     readonly gen: WorldGen,
@@ -31,6 +33,7 @@ export class ChunkStore {
     }
     const data = this.gen.generateChunk(cx, cy);
     this.cache.set(key, data);
+    this.onGenerated?.(data);
     while (this.cache.size > this.capacity) {
       const oldest = this.cache.keys().next().value;
       if (oldest === undefined) break;

@@ -84,4 +84,9 @@ export class Button {
     this.gfx.setVisible(v);
     this.label.setVisible(v);
   }
+
+  destroy(): void {
+    this.gfx.destroy();
+    this.label.destroy();
+  }
 }

@@ -1,6 +1,6 @@
 import { PixelCanvas } from './PixelCanvas';
 
-export type IconName = 'attack' | 'action' | 'dodge' | 'bag' | 'star' | 'close' | 'scroll';
+export type IconName = 'attack' | 'action' | 'dodge' | 'bag' | 'star' | 'close' | 'scroll' | 'pause';
 export const ICON_NAMES: readonly IconName[] = [
   'attack',
   'action',
@@ -76,6 +76,11 @@ export function drawIcon(name: IconName): PixelCanvas {
       p.rect(2, 12, 12, 2, 'woodLight');
       for (const y of [6, 8, 10]) p.rect(5, y, 6, 1, 'woodDark');
       p.rect(10, 4, 2, 2, 'uiDanger');
+      break;
+    case 'pause':
+      // Пауза: две полосы
+      p.rect(4, 3, 3, 10, 'white');
+      p.rect(9, 3, 3, 10, 'white');
       break;
     case 'close':
       // Крестик

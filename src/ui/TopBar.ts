@@ -6,7 +6,7 @@ import { UI_FONT } from './font';
 import { contains, type Rect } from './inventoryLayout';
 import { MIN_TOUCH_CSS } from './TouchControls';
 
-export type TopBarAction = 'inventory' | 'journal' | 'quick' | 'perk';
+export type TopBarAction = 'inventory' | 'journal' | 'pause' | 'quick' | 'perk';
 
 interface BarButton {
   action: TopBarAction;
@@ -47,6 +47,7 @@ export class TopBar {
     this.buttons = [
       make('inventory', TEX.icons, 'bag'),
       make('journal', TEX.icons, 'scroll'),
+      make('pause', TEX.icons, 'pause'),
       make('quick', TEX.items, QUICK_PLACEHOLDER),
       make('perk', TEX.icons, 'star'),
     ];

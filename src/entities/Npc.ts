@@ -17,6 +17,10 @@ export class Npc extends Phaser.GameObjects.Sprite {
   private wait = 0;
   /** Пока идёт разговор, житель стоит и смотрит на героя. */
   private talkTime = 0;
+  /** Упёрся в препятствие: следующий шаг — в сторону, а не к дому. */
+  private detour = false;
+  /** Ушёл домой (ночь): не виден и не разговаривает. */
+  away = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -39,6 +43,32 @@ export class Npc extends Phaser.GameObjects.Sprite {
     return this.y - 7;
   }
 
+  /** Распорядок дня: новая точка, вокруг которой житель гуляет. */
+  setHome(home: Vec2, roam: number): void {
+    this.home = home;
+    this.roam = roam;
+    this.target = null;
+    this.wait = 0;
+  }
+
+  /** Далеко ли до точки распорядка (пиксели). */
+  distanceHome(): number {
+    return Math.hypot(this.home.x - this.x, this.home.y - this.y);
+  }
+
+  setAway(v: boolean): void {
+    this.away = v;
+    this.setVisible(!v);
+    this.shadow.setVisible(!v);
+  }
+
+  /** Сразу оказаться в точке (площадка появилась вечером или ночью). */
+  placeAt(p: Vec2): void {
+    this.setPosition(p.x, p.y);
+    this.target = null;
+    this.syncDepth();
+  }
+
   /** Повернуться к точке и постоять (разговор). */
   faceAndHold(p: Vec2, seconds = 4): void {
     this.setFlipX(p.x < this.x);
@@ -53,13 +83,16 @@ export class Npc extends Phaser.GameObjects.Sprite {
       this.talkTime -= dt;
       return;
     }
-    if (this.roam <= 0) return;
+    if (this.roam <= 0 || this.away) return;
     if (!this.target) {
       this.wait -= dt;
       if (this.wait > 0) return;
       const a = rng.next() * Math.PI * 2;
-      const r = rng.next() * this.roam;
-      this.target = { x: this.home.x + Math.cos(a) * r, y: this.home.y + Math.sin(a) * r };
+      // Обход: шаг в сторону от препятствия, потом снова к дому
+      const from = this.detour ? { x: this.x, y: this.y } : this.home;
+      const r = this.detour ? TILE * (1 + rng.next() * 2) : rng.next() * this.roam;
+      this.detour = false;
+      this.target = { x: from.x + Math.cos(a) * r, y: from.y + Math.sin(a) * r };
     }
     const dx = this.target.x - this.x;
     const dy = this.target.y - this.y;
@@ -79,6 +112,8 @@ export class Npc extends Phaser.GameObjects.Sprite {
     // Упёрся в стену или дом: постоять и выбрать новую цель
     if (Math.hypot(next.x - this.x, next.y - this.y) < step * 0.3) {
       this.stopWalk(rng);
+      this.detour = this.distanceHome() > this.roam + TILE;
+      if (this.detour) this.wait = 0.3;
       return;
     }
     this.setPosition(next.x, next.y);

@@ -5,19 +5,17 @@ import { t } from '../systems/I18n';
 import { UI_FONT } from '../ui/font';
 import { drawRoom, type Rect } from '../ui/room';
 
-const NAME_MAX = 16;
 /** Сколько длится сценка после ввода имени, мс. */
 const SCENE_MS = 5200;
 
-/** Пролог: имя героя, ночь, 4:12, «ещё один уровень» — и герой засыпает. */
+/** Пролог: ночь, 4:12, «ещё один уровень» — и герой засыпает. Имя задаёт меню. */
 export class PrologueScene extends Phaser.Scene {
   private ctx!: GameContext;
   private gfx!: Phaser.GameObjects.Graphics;
   private screenText!: Phaser.GameObjects.Text;
   private caption!: Phaser.GameObjects.Text;
-  private form: HTMLDivElement | null = null;
   private typed = '';
-  private phase: 'name' | 'scene' | 'done' = 'name';
+  private phase: 'scene' | 'done' = 'scene';
   private elapsed = 0;
   private screen: Rect = { x: 0, y: 0, w: 1, h: 1 };
 
@@ -26,7 +24,10 @@ export class PrologueScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.ctx.audio.setTrack('menu');
     this.ctx = getContext(this);
+    this.phase = 'scene';
+    this.elapsed = 0;
     this.gfx = this.add.graphics();
     this.screenText = this.add
       .text(0, 0, '', { fontFamily: UI_FONT, color: css('monitor'), align: 'left' })
@@ -38,14 +39,12 @@ export class PrologueScene extends Phaser.Scene {
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.layout, this);
-      this.removeForm();
     });
     // Пропуск сценки касанием или клавишей
     this.input.on(Phaser.Input.Events.POINTER_DOWN, () => this.skip());
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (e.code !== 'Escape') this.skip();
     });
-    this.showForm();
   }
 
   private layout(): void {
@@ -59,45 +58,6 @@ export class PrologueScene extends Phaser.Scene {
     this.screenText.setWordWrapWidth(this.screen.w - fs, true);
     this.caption.setFontSize(Math.round(14 * u)).setPosition(w / 2, h - 16 * u);
     this.render();
-  }
-
-  /** Форма имени: обычный HTML, чтобы на телефоне открылась клавиатура. */
-  private showForm(): void {
-    const form = document.createElement('div');
-    form.style.cssText =
-      'position:fixed;left:50%;top:22%;transform:translate(-50%,-50%);display:flex;flex-direction:column;' +
-      `gap:10px;align-items:stretch;padding:18px;border:2px solid ${css('uiBorder')};` +
-      `background:${css('uiPanel')};color:${css('uiText')};font:16px ${UI_FONT};min-width:240px;max-width:86vw;z-index:10`;
-    const label = document.createElement('label');
-    label.textContent = t('prologue.name');
-    const input = document.createElement('input');
-    input.maxLength = NAME_MAX;
-    input.placeholder = t('prologue.defaultName');
-    input.autocomplete = 'off';
-    input.style.cssText = `font:18px ${UI_FONT};padding:10px;min-height:48px;box-sizing:border-box;border:2px solid ${css('uiBorder')};background:${css('shadow')};color:${css('uiText')}`;
-    const btn = document.createElement('button');
-    btn.textContent = t('prologue.start');
-    btn.style.cssText = `font:18px ${UI_FONT};min-height:48px;border:2px solid ${css('uiAccent')};background:${css('uiPanelLight')};color:${css('uiText')}`;
-    const submit = () => {
-      const name = input.value.trim().slice(0, NAME_MAX);
-      this.ctx.heroName = name || t('prologue.defaultName');
-      this.removeForm();
-      this.phase = 'scene';
-      this.elapsed = 0;
-    };
-    btn.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') submit();
-    });
-    form.append(label, input, btn);
-    document.body.append(form);
-    this.form = form;
-  }
-
-  private removeForm(): void {
-    this.form?.remove();
-    this.form = null;
   }
 
   private skip(): void {
@@ -115,11 +75,6 @@ export class PrologueScene extends Phaser.Scene {
   }
 
   private render(): void {
-    if (this.phase === 'name') {
-      this.screenText.setText(t('prologue.time'));
-      this.caption.setText('');
-      return;
-    }
     // Экран гаснет: герой уснул
     const sleeping = this.elapsed > SCENE_MS - 1400;
     const cursor = Math.floor(this.elapsed / 400) % 2 === 0 ? '_' : ' ';

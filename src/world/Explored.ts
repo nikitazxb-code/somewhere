@@ -38,8 +38,14 @@ export class Explored {
       for (let x = -r; x <= r; x++) if (x * x + y * y <= r2) this.mark(tx + x, ty + y);
   }
 
-  /** Снимок для сохранения (сжатие будет на этапе 7). */
+  /** Снимок для сохранения (сжимает exploredCodec). */
   entries(): [number, Uint8Array][] {
     return [...this.masks.entries()];
+  }
+
+  /** Загрузка из сохранения: маски заменяются. */
+  load(entries: [number, Uint8Array][]): void {
+    this.masks.clear();
+    for (const [key, mask] of entries) if (mask.length === BYTES) this.masks.set(key, mask);
   }
 }
