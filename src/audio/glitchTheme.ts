@@ -1,5 +1,5 @@
-// Основная тема из файла, проигрываемая кусками со сбоями: заикание, остановка плёнки,
-// перескоки, «хруст», выпадения, скачки высоты и обрывки задом наперёд.
+// Основная тема из файла. Играет чисто, а сбои (заикание, «хруст», скачок высоты,
+// обрывок задом наперёд, замедление) изредка подмешиваются тихим слоем поверх неё.
 import { Rng } from '../world/rng';
 
 export type ThemeMood = 'menu' | 'day' | 'night';
@@ -9,7 +9,13 @@ const LOOKAHEAD = 0.6;
 /** Короткие затухания на стыках кусков, чтобы не щёлкало (с). */
 const FADE = 0.004;
 
-const GLITCH_CHANCE: Record<ThemeMood, number> = { menu: 0.28, day: 0.2, night: 0.32 };
+/** Шанс, что на чистый кусок наложится сбой. */
+const GLITCH_CHANCE: Record<ThemeMood, number> = { menu: 0.22, day: 0.15, night: 0.25 };
+/** Громкость слоя сбоев относительно чистой музыки. */
+const GLITCH_MIX = 0.28;
+/** Длина чистого куска (с). */
+const SEGMENT_MIN = 4;
+const SEGMENT_MAX = 9;
 /** Ночью тема глуше: срез высоких частот. */
 const CUTOFF: Record<ThemeMood, number> = { menu: 9000, day: 12000, night: 1400 };
 
@@ -106,57 +112,44 @@ export class GlitchTheme {
     while (this.next < this.ctx.currentTime + LOOKAHEAD) this.next += this.segment(this.next);
   }
 
-  /** Обычный кусок или сбой. Возвращает длительность в секундах. */
+  /** Чистый кусок, иногда с тихим сбоем поверх. Возвращает длительность в секундах. */
   private segment(at: number): number {
-    if (this.rng.next() < GLITCH_CHANCE[this.mood]) return this.glitch(at);
-    return this.play(at, this.rng.float(1.5, 5));
+    const start = this.pos;
+    const dur = this.play(at, this.rng.float(SEGMENT_MIN, SEGMENT_MAX));
+    if (dur > 1 && this.rng.next() < GLITCH_CHANCE[this.mood]) {
+      // Сбой в случайный момент куска, на том же месте трека — звучит как «эхо» музыки
+      const k = this.rng.float(0.2, dur - 0.8);
+      this.glitch(at + k, start + k);
+    }
+    return dur;
   }
 
-  private glitch(at: number): number {
+  /** Слой сбоя поверх чистой музыки; на основную дорожку не влияет. */
+  private glitch(at: number, pos: number): void {
     const r = this.rng;
-    switch (r.int(0, 6)) {
+    const mix = GLITCH_MIX * r.float(0.6, 1);
+    switch (r.int(0, 4)) {
       case 0: {
-        // Заикание: один обрывок несколько раз подряд
-        const slice = r.float(0.04, 0.16);
-        const reps = r.int(3, 8);
-        for (let i = 0; i < reps; i++) this.source(at + i * slice, this.pos, slice, 1, 'clean');
-        this.advance(slice);
-        return reps * slice;
+        // Заикание: короткий обрывок пару раз подряд
+        const slice = r.float(0.05, 0.12);
+        const reps = r.int(2, 3);
+        for (let i = 0; i < reps; i++) this.source(at + i * slice, pos, slice, 1, 'clean', mix);
+        return;
       }
-      case 1: {
-        // Остановка плёнки: звук замедляется и глохнет
-        const dur = r.float(0.4, 0.8);
-        this.source(at, this.pos, dur, 1, 'clean', 0.12);
-        this.advance(dur * 0.55);
-        return dur + r.float(0.05, 0.2);
-      }
-      case 2: {
-        // Перескок: щелчок «хруста» и продолжение с другого места
-        this.source(at, this.pos, 0.03, 1, 'crush');
-        this.advance(r.float(-3, 6));
-        return 0.03;
-      }
-      case 3: {
-        const dur = r.float(0.4, 1.4);
-        this.source(at, this.pos, dur, 1, 'crush');
-        this.advance(dur);
-        return dur;
-      }
-      case 4: {
-        // Выпадение сигнала
-        const dur = r.float(0.06, 0.25);
-        this.advance(dur);
-        return dur;
-      }
-      case 5: {
-        const rate = r.pick([0.5, 0.75, 1.5, 2]);
-        const dur = r.float(0.25, 0.7);
-        this.source(at, this.pos, dur, rate, r.next() < 0.5 ? 'crush' : 'clean');
-        this.advance(dur * rate);
-        return dur;
-      }
+      case 1:
+        // «Хруст»: тот же звук, но грубо квантованный
+        this.source(at, pos, r.float(0.15, 0.45), 1, 'crush', mix * 0.7);
+        return;
+      case 2:
+        // Скачок высоты
+        this.source(at, pos, r.float(0.15, 0.35), r.pick([0.5, 0.75, 1.5]), 'clean', mix);
+        return;
+      case 3:
+        // Замедление, как у тянущейся плёнки
+        this.source(at, pos, r.float(0.3, 0.5), 1, 'clean', mix, 0.4);
+        return;
       default:
-        return this.reversed(at, r.float(0.15, 0.4));
+        this.reversed(at, pos, r.float(0.12, 0.25), mix);
     }
   }
 
@@ -164,7 +157,7 @@ export class GlitchTheme {
   private play(at: number, len: number): number {
     const b = this.buffer as AudioBuffer;
     const dur = Math.min(len, b.duration - this.pos);
-    this.source(at, this.pos, dur, 1, 'clean');
+    this.source(at, this.pos, dur, 1, 'clean', 1);
     this.advance(dur);
     return dur;
   }
@@ -182,6 +175,7 @@ export class GlitchTheme {
     dur: number,
     rate: number,
     route: Route,
+    level: number,
     endRate?: number,
     buffer?: AudioBuffer,
   ): void {
@@ -189,10 +183,12 @@ export class GlitchTheme {
     s.buffer = buffer ?? this.buffer;
     s.playbackRate.setValueAtTime(rate, at);
     if (endRate !== undefined) s.playbackRate.linearRampToValueAtTime(endRate, at + dur);
+    // Слой сбоя входит и уходит мягче, чем стык чистых кусков
+    const fade = level < 1 ? Math.min(0.02, dur / 4) : FADE;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(1, at + FADE);
-    g.gain.setValueAtTime(1, at + Math.max(FADE, dur - FADE));
+    g.gain.linearRampToValueAtTime(level, at + fade);
+    g.gain.setValueAtTime(level, at + Math.max(fade, dur - fade));
     g.gain.linearRampToValueAtTime(0.0001, at + dur);
     s.connect(g).connect(route === 'crush' ? this.crusher : this.filter);
     s.start(at, offset, dur * rate + 0.01);
@@ -202,21 +198,18 @@ export class GlitchTheme {
   }
 
   /** Обрывок задом наперёд: копия маленького куска в отдельный буфер. */
-  private reversed(at: number, dur: number): number {
+  private reversed(at: number, pos: number, dur: number, level: number): void {
     const b = this.buffer as AudioBuffer;
-    const len = Math.min(Math.floor(dur * b.sampleRate), Math.floor((b.duration - this.pos) * b.sampleRate));
-    if (len < 64) return this.play(at, 1);
-    const from = Math.floor(this.pos * b.sampleRate);
+    const len = Math.min(Math.floor(dur * b.sampleRate), Math.floor((b.duration - pos) * b.sampleRate));
+    if (len < 64) return;
+    const from = Math.floor(pos * b.sampleRate);
     const rev = this.ctx.createBuffer(b.numberOfChannels, len, b.sampleRate);
     for (let ch = 0; ch < b.numberOfChannels; ch++) {
       const src = b.getChannelData(ch);
       const dst = rev.getChannelData(ch);
       for (let i = 0; i < len; i++) dst[i] = src[from + len - 1 - i] ?? 0;
     }
-    const real = len / b.sampleRate;
-    this.source(at, 0, real, 1, 'clean', undefined, rev);
-    this.advance(real);
-    return real;
+    this.source(at, 0, len / b.sampleRate, 1, 'clean', level, undefined, rev);
   }
 }
 
