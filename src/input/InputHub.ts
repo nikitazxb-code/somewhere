@@ -1,5 +1,6 @@
 import { Emitter } from '../platform/Emitter';
 import type { Vec2 } from './moveVector';
+import { defaultBindings, type KeyBindings } from './keyBindings';
 
 export type InputScheme = 'keyboard' | 'mouse' | 'touch';
 export type InputAction = 'attack' | 'action' | 'dodge' | 'quick';
@@ -22,6 +23,11 @@ export class InputHub {
   mouseHeld = false;
   /** Направление прицела на экране для уворота мышью. */
   aimScreen: Vec2 | null = null;
+
+  /** Зажатые клавиши (KeyboardEvent.code). */
+  readonly held = new Set<string>();
+  /** Раскладка клавиатуры (из настроек). */
+  bindings: KeyBindings = defaultBindings();
 
   private queued = new Set<InputAction>();
 
@@ -47,6 +53,7 @@ export class InputHub {
   /** Сброс всего ввода (пауза, потеря фокуса). */
   reset(): void {
     this.keys = { x: 0, y: 0 };
+    this.held.clear();
     this.stick = { x: 0, y: 0 };
     this.mouseHeld = false;
     this.clickScreen = null;

@@ -1,3 +1,5 @@
+import { matches } from '../input/keyBindings';
+import type { MapPin } from '../systems/mapPins';
 import Phaser from 'phaser';
 import { PALETTE } from '../art/palette';
 import { TEX } from '../art/textures';
@@ -59,8 +61,6 @@ import {
 } from '../systems/save/snapshot';
 import { Npc } from '../entities/Npc';
 
-type KeyMap = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
-
 /** Радиус открытия тумана вокруг героя (в тайлах). */
 const REVEAL_RADIUS = 11;
 const AUTOSAVE_SECONDS = 60;
@@ -108,7 +108,6 @@ export interface WorldInfo {
 export class GameScene extends Phaser.Scene {
   private ctx!: GameContext;
   private player!: Player;
-  private keys: KeyMap | null = null;
   private view!: WorldView;
   private debugGfx: Phaser.GameObjects.Graphics | null = null;
   private lastTile = { x: Number.NaN, y: Number.NaN };
@@ -126,6 +125,8 @@ export class GameScene extends Phaser.Scene {
   private focus: Interactable | null = null;
   private focusKey = '';
   readonly changes = new WorldChanges();
+  /** Метки игрока на карте поверхности (меняются на месте: на массив ссылаются карта и мини-карта). */
+  readonly pins: MapPin[] = [];
   private chests!: Chests;
   private sites!: SiteManager;
   private dungeons!: Dungeons;
@@ -170,6 +171,9 @@ export class GameScene extends Phaser.Scene {
     this.respawnPoint = { x: fx, y: fy + TILE * 1.5 };
 
     // Продолжение: состояние из сохранения, мир — из seed
+    // Сцена переиспользуется между играми: метки и изменения мира прошлой игры убираем
+    this.pins.length = 0;
+    applyChanges(this.changes, [], [], []);
     const saved = this.ctx.resume;
     let start = this.respawnPoint;
     if (saved) {
@@ -177,6 +181,7 @@ export class GameScene extends Phaser.Scene {
       applyChanges(this.changes, saved.chests, saved.bosses, saved.villages);
       applyQuests(this.quests, saved.main, saved.shards, saved.side, saved.tracked);
       applyExplored(this.surfaceExplored, saved.explored);
+      this.pins.splice(0, this.pins.length, ...saved.pins.map((p) => ({ ...p })));
       this.respawnPoint = saved.respawn;
       this.gameTime = saved.time;
       start = saved.pos;
@@ -315,23 +320,21 @@ export class GameScene extends Phaser.Scene {
     const kb = this.input.keyboard;
     if (!kb) return;
     const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = {
-      up: kb.addKey(K.UP),
-      down: kb.addKey(K.DOWN),
-      left: kb.addKey(K.LEFT),
-      right: kb.addKey(K.RIGHT),
-      w: kb.addKey(K.W),
-      a: kb.addKey(K.A),
-      s: kb.addKey(K.S),
-      d: kb.addKey(K.D),
-    };
-    kb.addKey(K.SPACE).on('down', () => this.ctx.input.press('attack'));
-    kb.addKey(K.E).on('down', () => this.ctx.input.press('action'));
-    kb.addKey(K.SHIFT).on('down', () => this.ctx.input.press('dodge'));
-    kb.addKey(K.ONE).on('down', () => this.ctx.input.press('quick'));
-    // Esc не перехватываем (без preventDefault): окна закроются на следующих этапах
+    const hub = this.ctx.input;
+    // Клавиши берутся из настроек управления; стрелки всегда двигают героя
+    kb.on('keydown', (e: KeyboardEvent) => {
+      hub.setScheme('keyboard');
+      hub.held.add(e.code);
+      if (e.repeat) return;
+      const b = hub.bindings;
+      if (matches(b, 'attack', e.code)) hub.press('attack');
+      else if (matches(b, 'action', e.code)) hub.press('action');
+      else if (matches(b, 'dodge', e.code)) hub.press('dodge');
+      else if (matches(b, 'quick', e.code)) hub.press('quick');
+    });
+    kb.on('keyup', (e: KeyboardEvent) => hub.held.delete(e.code));
+    // Esc не перехватываем (без preventDefault)
     kb.removeCapture(K.ESC);
-    kb.on('keydown', () => this.ctx.input.setScheme('keyboard'));
     if (DEBUG) {
       // Телепорт к курсору, ускорение, бессмертие, моб у курсора
       kb.addKey(K.T).on('down', () => {
@@ -439,15 +442,11 @@ export class GameScene extends Phaser.Scene {
       this.ctx.saves.request();
     }
 
-    const k = this.keys;
-    input.keys = k
-      ? keyboardVector(
-          k.left.isDown || k.a.isDown,
-          k.right.isDown || k.d.isDown,
-          k.up.isDown || k.w.isDown,
-          k.down.isDown || k.s.isDown,
-        )
-      : { x: 0, y: 0 };
+    const down = (a: 'up' | 'down' | 'left' | 'right') => {
+      for (const code of input.held) if (matches(input.bindings, a, code)) return true;
+      return false;
+    };
+    input.keys = keyboardVector(down('left'), down('right'), down('up'), down('down'));
 
     const dead = this.player.dead;
     const center = { x: this.player.x, y: this.player.cy };
@@ -788,6 +787,8 @@ export class GameScene extends Phaser.Scene {
       step: MAP_STEP,
       center: me,
       markers,
+      pins: this.pins,
+      pinsChanged: () => this.ctx.saves.request(),
       sample: (tx, ty) => {
         if (!ex.isExplored(tx, ty)) return -1;
         const cx = tileToChunk(tx);
@@ -817,6 +818,11 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
+  /** Метки для мини-карты; в подземелье их нет. */
+  surfacePins(): MapPin[] | null {
+    return this.dungeons.current ? null : this.pins;
+  }
+
   /** Снимок для сохранения: seed и изменения относительно него. */
   snapshot(): GameSave {
     // В подземелье сохраняемся у входа: подземелье пересоздаётся из seed
@@ -838,6 +844,7 @@ export class GameScene extends Phaser.Scene {
       bosses: [...this.changes.defeatedBosses],
       villages: [...this.changes.visitedVillages],
       explored: exploredToSave(this.surfaceExplored),
+      pins: this.pins.map((p) => ({ ...p })),
     };
   }
 

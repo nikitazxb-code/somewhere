@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#1d1f21" />
-    <title>Eldoria</title>
+    <title>Somewhere</title>
     <style>
       html,
       body {
@@ -36,33 +36,81 @@
         image-rendering: pixelated;
         touch-action: none;
       }
-      /* Заставка до старта Phaser, без текста */
+      /* Экран загрузки до старта Phaser: монитор, название и полоса прогресса */
       #splash {
         position: fixed;
         inset: 0;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 12px;
+        gap: 22px;
         background: #1d1f21;
         z-index: 2;
-        transition: opacity 0.25s;
+        transition: opacity 0.35s;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
       }
-      #splash i {
-        width: 14px;
-        height: 14px;
-        background: #c9a85c;
+      #splash .mon {
+        position: relative;
+        width: 84px;
+        height: 56px;
+        background: #101112;
+        border: 6px solid #2b2d30;
+        box-shadow:
+          0 0 0 3px #101112,
+          0 0 36px rgba(127, 182, 216, 0.35);
+      }
+      #splash .mon::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -22px;
+        width: 30px;
+        height: 10px;
+        margin-left: -15px;
+        background: #2b2d30;
+        box-shadow: 0 6px 0 -2px #101112;
+      }
+      #splash .mon i {
+        position: absolute;
+        left: 12px;
+        top: 12px;
+        width: 12px;
+        height: 6px;
+        background: #7fb6d8;
         animation: blink 0.9s infinite steps(2);
       }
-      #splash i:nth-child(2) {
-        animation-delay: 0.3s;
+      #splash .title {
+        margin-top: 14px;
+        color: #eee8d5;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: 0.42em;
+        padding-left: 0.42em;
+        text-shadow: 3px 3px 0 #101112;
       }
-      #splash i:nth-child(3) {
-        animation-delay: 0.6s;
+      #splash .bar {
+        width: 200px;
+        height: 10px;
+        padding: 3px;
+        border: 3px solid #8c7a55;
+        background: #101112;
+      }
+      #splash .bar i {
+        display: block;
+        height: 100%;
+        width: 8%;
+        background: repeating-linear-gradient(90deg, #c9a85c 0 10px, #101112 10px 12px);
+        transition: width 0.25s steps(6);
       }
       @keyframes blink {
         50% {
-          opacity: 0.25;
+          opacity: 0;
         }
       }
       /* Зонд для безопасных зон телефона */
@@ -76,7 +124,11 @@
     </style>
   </head>
   <body>
-    <div id="splash"><i></i><i></i><i></i></div>
+    <div id="splash">
+      <div class="mon"><i></i></div>
+      <div class="title">SOMEWHERE</div>
+      <div class="bar"><i id="splash-fill"></i></div>
+    </div>
     <div id="safe-probe"></div>
     <div id="game"></div>
     <script type="module" src="./src/main.ts"></script>

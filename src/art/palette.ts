@@ -180,6 +180,12 @@ export const PALETTE = {
   npcYellow: 0xb89a4e,
   npcYellowDark: 0x917a3c,
   apron: 0xd8cfb8,
+  // Катсцена-комикс: бумага, тушь, скринтон, плашка подписи
+  paper: 0xf1ebdc,
+  ink: 0x141416,
+  tone: 0x8f8a80,
+  toneLight: 0xcfc8b8,
+  caption: 0xe8d590,
   // Сутки и погода
   night: 0x0c1230,
   mist: 0xb8c0c4,

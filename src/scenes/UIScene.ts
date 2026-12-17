@@ -8,8 +8,8 @@ import { QuestTracker } from '../ui/QuestTracker';
 import { MapPanel } from '../ui/MapPanel';
 import { SkyOverlay } from '../ui/SkyOverlay';
 import { MenuPanel, type MenuRow } from '../ui/MenuPanel';
-import { settingsRows, settingValue, stepSetting } from '../ui/settingsMenu';
-import { applySettings } from '../systems/settings';
+import { SettingsScreen } from '../ui/settingsMenu';
+import { matches } from '../input/keyBindings';
 import { TILE } from '../art/tiles';
 import type { TalkRequest } from './GameScene';
 import type { CustomTalk } from '../systems/QuestDirector';
@@ -54,6 +54,7 @@ export class UIScene extends Phaser.Scene {
   private journal!: JournalPanel;
   private pause!: MenuPanel;
   private pauseScreen: 'pause' | 'settings' = 'pause';
+  private settings!: SettingsScreen;
   private map!: MapPanel;
   private sky!: SkyOverlay;
   private mmRect = { x: 0, y: 0, size: 0 };
@@ -117,6 +118,20 @@ export class UIScene extends Phaser.Scene {
       step: (id, dir) => this.onSettingStep(id, dir),
       close: () => this.onPauseSelect('back'),
     });
+    this.settings = new SettingsScreen(this.ctx, this.pause, {
+      back: () => this.showPause(),
+      langChanged: () => {
+        // Новый язык: интерфейс собирается заново, мир продолжает идти
+        void this.ctx.saves.flush();
+        this.closeModal();
+        this.scene.restart();
+      },
+      uiChanged: () => {
+        this.layout();
+        this.settings.open(true);
+      },
+      changed: () => this.game.events.emit('settings-changed'),
+    });
     this.map = new MapPanel(this, { close: () => this.closeModal() });
     this.bossBar = new BossBar(this);
     const offBossStart = game.bossFight.started.on((m) => {
@@ -139,12 +154,20 @@ export class UIScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onUp, this);
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onUp, this);
+    this.input.on(
+      Phaser.Input.Events.POINTER_WHEEL,
+      (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+        if (this.map.visible) this.map.wheel(dy, p.x, p.y);
+        else if (this.pause.visible) this.pause.wheel(dy);
+      },
+    );
     this.input.on(Phaser.Input.Events.GAME_OUT, () => {
       hub.mouseHeld = false;
     });
 
     const unsub = hub.schemeChanged.on((s) => this.onScheme(s));
     this.minimap = new Minimap(this, game.world.store, game.world.explored);
+    this.minimap.setPins(game.surfacePins());
     const onTile = (tx: number, ty: number) => this.minimap.redraw(tx, ty);
     game.events.on('player-tile', onTile);
     this.minimap.redraw(game.world.playerTile.x, game.world.playerTile.y);
@@ -154,6 +177,7 @@ export class UIScene extends Phaser.Scene {
     game.events.on('talk', onTalk);
     const onWorld = () => {
       this.minimap.setWorld(game.world.tiles, game.world.explored);
+      this.minimap.setPins(game.surfacePins());
       this.minimap.redraw(game.world.playerTile.x, game.world.playerTile.y);
     };
     game.events.on('world-changed', onWorld);
@@ -297,7 +321,7 @@ export class UIScene extends Phaser.Scene {
     this.hint
       .setText(t(`hint.${s}`))
       .setAlpha(0.95)
-      .setVisible(true);
+      .setVisible(this.ctx.saves.file.settings.hints);
     this.hintTimer?.remove();
     this.hintTimer = this.time.delayedCall(HINT_TIME, () => {
       this.tweens.add({ targets: this.hint, alpha: 0, duration: 600 });
@@ -339,7 +363,8 @@ export class UIScene extends Phaser.Scene {
     const modal = this.modal;
     if (modal) {
       hub.setScheme(p.wasTouch ? 'touch' : 'mouse');
-      modal.down(p.x, p.y);
+      if (modal === this.map) this.map.down(p.x, p.y, p.id);
+      else modal.down(p.x, p.y);
       return;
     }
     // Касание мини-карты открывает полную карту
@@ -378,7 +403,11 @@ export class UIScene extends Phaser.Scene {
   private onMove(p: Phaser.Input.Pointer): void {
     const hub = this.ctx.input;
     if (this.map.visible) {
-      if (p.isDown) this.map.move(p.x, p.y);
+      this.map.move(p.x, p.y, p.id);
+      return;
+    }
+    if (this.pause.visible) {
+      if (p.isDown) this.pause.move(p.x, p.y);
       return;
     }
     if (p.wasTouch) {
@@ -392,7 +421,8 @@ export class UIScene extends Phaser.Scene {
   private onUp(p: Phaser.Input.Pointer): void {
     const modal = this.modal;
     if (modal) {
-      modal.up(p.x, p.y);
+      if (modal === this.map) this.map.up(p.x, p.y, p.id);
+      else modal.up(p.x, p.y);
       this.ctx.input.mouseHeld = false;
       return;
     }
@@ -434,15 +464,17 @@ export class UIScene extends Phaser.Scene {
 
   private onKey(e: KeyboardEvent): void {
     if (this.death.visible) {
-      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') this.choose('campfire');
+      if (e.code === 'Enter' || e.code === 'Space' || matches(this.ctx.input.bindings, 'action', e.code))
+        this.choose('campfire');
       return;
     }
     if (this.pause.visible) {
+      if (this.pauseScreen === 'settings' && this.settings.key(e)) return;
       this.pause.key(e);
       return;
     }
     if (this.map.visible) {
-      if (e.code === 'Escape' || e.code === 'KeyM') this.closeModal();
+      if (e.code === 'Escape' || matches(this.ctx.input.bindings, 'map', e.code)) this.closeModal();
       else this.map.key(e);
       return;
     }
@@ -452,7 +484,8 @@ export class UIScene extends Phaser.Scene {
       else this.openModal('pause');
       return;
     }
-    if (e.code === 'KeyM' && !this.modalOpen) {
+    const b = this.ctx.input.bindings;
+    if (matches(b, 'map', e.code) && !this.modalOpen) {
       this.openModal('map');
       return;
     }
@@ -462,16 +495,16 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     if (this.trade.visible) return;
-    if (e.code === 'KeyJ') {
+    if (matches(b, 'journal', e.code)) {
       if (this.journal.visible) this.closeModal();
       else if (!this.modalOpen) this.openModal('journal');
       return;
     }
     if (this.journal.visible) return;
-    if (e.code === 'KeyI') {
+    if (matches(b, 'inventory', e.code)) {
       if (this.inventory.visible) this.closeModal();
       else this.openModal('inventory');
-    } else if (e.code === 'KeyP' && !this.inventory.visible) this.openModal('perk');
+    } else if (matches(b, 'perks', e.code) && !this.inventory.visible) this.openModal('perk');
   }
 
   private onTopBar(a: TopBarAction): void {
@@ -587,6 +620,8 @@ export class UIScene extends Phaser.Scene {
     this.trade.setVisible(false);
     this.journal.setVisible(false);
     this.pause.setVisible(false);
+    // Метки могли поменяться на карте
+    if (this.map.visible) this.minimap.redraw(this.game2.world.playerTile.x, this.game2.world.playerTile.y);
     this.map.setVisible(false);
     this.talkSession = null;
     this.custom = null;
@@ -608,37 +643,18 @@ export class UIScene extends Phaser.Scene {
 
   private onPauseSelect(id: string): void {
     this.ctx.audio.play('click');
+    if (this.pauseScreen === 'settings' && this.settings.select(id)) return;
     if (id === 'resume') this.closeModal();
     else if (id === 'map' || id === 'journal') this.openModal(id);
     else if (id === 'settings') {
       this.pauseScreen = 'settings';
-      this.pause.open(t('settings.title'), settingsRows(this.ctx.saves.file.settings));
-    } else if (id === 'back') {
-      if (this.pauseScreen === 'settings') {
-        void this.ctx.saves.flush();
-        this.showPause();
-      } else this.closeModal();
-    }
+      this.settings.tab = 'sound';
+      this.settings.open();
+    } else if (id === 'back') this.closeModal();
   }
 
   private onSettingStep(id: string, dir: -1 | 1): void {
-    const s = this.ctx.saves.file.settings;
-    if (!stepSetting(s, id, dir)) return;
-    applySettings(this.ctx);
-    if (id === 'lang') {
-      // Новый язык: интерфейс собирается заново, мир продолжает идти
-      void this.ctx.saves.flush();
-      this.closeModal();
-      this.scene.restart();
-      return;
-    }
-    if (id === 'ui') {
-      this.layout();
-      this.pause.open(t('settings.title'), settingsRows(s));
-      return;
-    }
-    this.pause.setValue(id, settingValue(s, id));
-    this.game.events.emit('settings-changed');
+    if (this.pauseScreen === 'settings') this.settings.step(id, dir);
   }
 
   private onPerkChosen(id: string): void {

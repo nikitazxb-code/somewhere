@@ -67,6 +67,7 @@ function sampleGame(): { save: GameSave; hero: HeroState; quests: QuestState; ch
     bosses: [...changes.defeatedBosses],
     villages: [...changes.visitedVillages],
     explored: exploredToSave(explored),
+    pins: [{ x: 2050, y: 2040, kind: 'star' }],
   };
   return { save, hero, quests, changes };
 }
@@ -148,7 +149,7 @@ describe('файл сохранения', () => {
     const f = parseSaveFile(
       JSON.stringify({ version: 1, settings: { music: 7, sfx: -1, uiScale: 3, lang: 'xx' } }),
     );
-    expect(f.settings).toEqual({ music: 1, sfx: 0, uiScale: 1, lang: null });
+    expect(f.settings).toEqual({ ...defaultSettings(), music: 1, sfx: 0, uiScale: 1, lang: null });
   });
 
   it('сохранение и загрузка возвращают то же состояние', () => {

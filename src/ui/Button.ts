@@ -13,6 +13,8 @@ export class Button {
   private pressed = false;
   enabled = true;
   private u = 1;
+  /** Размер подписи в CSS-пикселях. */
+  fontCss = 16;
 
   constructor(
     scene: Phaser.Scene,
@@ -31,8 +33,8 @@ export class Button {
   layout(cx: number, cy: number, w: number, u: number): void {
     const h = MIN_BUTTON_CSS * u;
     this.rect.setTo(Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h));
-    this.label.setFontSize(Math.round(16 * u)).setPosition(Math.round(cx), Math.round(cy));
-    this.label.setWordWrapWidth(w - 16 * u, true);
+    this.label.setFontSize(Math.round(this.fontCss * u)).setPosition(Math.round(cx), Math.round(cy));
+    this.label.setWordWrapWidth(w - 8 * u, true);
     this.draw(u);
   }
 

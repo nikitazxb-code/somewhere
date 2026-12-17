@@ -15,6 +15,7 @@ import { SaveManager } from './systems/SaveManager';
 import { AudioEngine } from './audio/AudioEngine';
 import { applySettings } from './systems/settings';
 import { parseSeed } from './world/rng';
+import { setLoading } from './ui/splash';
 
 /** Запрещаем жесты браузера на игровом поле: масштаб, прокрутку, меню. */
 function blockBrowserGestures(): void {
@@ -28,16 +29,19 @@ function blockBrowserGestures(): void {
 
 async function boot(): Promise<void> {
   blockBrowserGestures();
+  setLoading(0.35);
   const platform = createPlatform();
   await platform.init();
+  setLoading(0.5);
   // Заставка из index.html уже на экране
   requestAnimationFrame(() => platform.firstFrameReady());
   // Сохранение читаем до любой записи и до меню («Продолжить»)
   const saves = new SaveManager(platform);
   await saves.load();
+  setLoading(0.65);
 
   // Seed задаёт меню; параметр ?seed= — для отладки
-  const seedText = new URLSearchParams(location.search).get('seed') ?? 'eldoria';
+  const seedText = new URLSearchParams(location.search).get('seed') ?? 'somewhere';
   const ctx: GameContext = {
     platform,
     input: new InputHub(detectInitialScheme()),
@@ -71,6 +75,7 @@ async function boot(): Promise<void> {
     scene: [BootScene, MenuScene, PrologueScene, GameScene, UIScene, EndingScene],
   });
   setContext(game, ctx);
+  setLoading(0.75);
 
   // Пауза только по событиям площадки
   platform.onPause(() => {
@@ -109,7 +114,7 @@ async function boot(): Promise<void> {
   window.addEventListener('blur', () => ctx.input.reset());
 
   if (DEBUG) {
-    (window as unknown as Record<string, unknown>).__eldoria = { game, platform, ctx };
+    (window as unknown as Record<string, unknown>).__somewhere = { game, platform, ctx };
   }
 }
 

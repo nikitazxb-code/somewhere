@@ -4,6 +4,8 @@ import { MINIMAP_COLOR } from '../art/tiles';
 import { CHUNK, NO_OBJECT, tileToChunk, type ChunkData } from '../world/chunk';
 import type { TileWorld } from '../world/TileWorld';
 import type { Explored } from '../world/Explored';
+import type { MapPin } from '../systems/mapPins';
+import { PIN_COLOR } from './MapPanel';
 
 /** Сколько тайлов по стороне показывает мини-карта. */
 export const MINIMAP_TILES = 64;
@@ -26,6 +28,8 @@ export class Minimap {
   private goal = rgb('zoneEdge');
   /** Цель поручения в тайлах (метка на краю, если далеко). */
   private target: { x: number; y: number } | null = null;
+  /** Метки игрока; null — не показывать (подземелье). */
+  private pins: readonly MapPin[] | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -108,6 +112,22 @@ export class Minimap {
           d[k + 2] = c[2];
         }
     }
+    // Метки игрока: точки 3×3 своего цвета с контуром
+    for (const p of this.pins ?? []) {
+      const dx = p.x - px;
+      const dy = p.y - py;
+      if (Math.abs(dx) > half - 3 || Math.abs(dy) > half - 3) continue;
+      const pc = rgb(PIN_COLOR[p.kind]);
+      for (let y = -2; y <= 2; y++)
+        for (let x = -2; x <= 2; x++) {
+          const edge = Math.abs(x) === 2 || Math.abs(y) === 2;
+          const k = ((half + dy + y) * MINIMAP_TILES + half + dx + x) * 4;
+          const c = edge ? this.outline : pc;
+          d[k] = c[0];
+          d[k + 1] = c[1];
+          d[k + 2] = c[2];
+        }
+    }
     // Метка героя: 3×3 с контуром
     for (let y = -2; y <= 2; y++)
       for (let x = -2; x <= 2; x++) {
@@ -131,6 +151,10 @@ export class Minimap {
     if (same) return false;
     this.target = t;
     return true;
+  }
+
+  setPins(pins: readonly MapPin[] | null): void {
+    this.pins = pins;
   }
 
   /** Другой мир (подземелье) со своим туманом. */

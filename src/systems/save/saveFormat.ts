@@ -1,6 +1,8 @@
 // Формат файла сохранения: версия, настройки и игра (seed и изменения относительно него).
 import { ARMOR_SLOTS, type ArmorSlot } from '../../data/types';
 import { LANGS, type Lang } from '../I18n';
+import { defaultBindings, parseBindings, type KeyBindings } from '../../input/keyBindings';
+import { parsePins, type MapPin } from '../mapPins';
 
 export const SAVE_VERSION = 1;
 
@@ -12,12 +14,16 @@ export interface Settings {
   uiScale: number;
   /** null — язык площадки. */
   lang: Lang | null;
+  /** Подсказки управления на экране. */
+  hints: boolean;
+  /** Раскладка клавиатуры. */
+  keys: KeyBindings;
 }
 
 export const UI_SCALES = [0.85, 1, 1.15, 1.3] as const;
 
 export function defaultSettings(): Settings {
-  return { music: 0.6, sfx: 0.8, uiScale: 1, lang: null };
+  return { music: 0.6, sfx: 0.8, uiScale: 1, lang: null, hints: true, keys: defaultBindings() };
 }
 
 export interface Point {
@@ -68,6 +74,8 @@ export interface GameSave {
   villages: number[];
   /** Исследованное, см. exploredCodec. */
   explored: string;
+  /** Метки игрока на карте. */
+  pins: MapPin[];
 }
 
 export interface SaveFile {
@@ -123,6 +131,8 @@ function parseSettings(v: unknown): Settings {
     sfx: num(v.sfx, d.sfx, 0, 1),
     uiScale: UI_SCALES.find((s) => s === v.uiScale) ?? d.uiScale,
     lang,
+    hints: typeof v.hints === 'boolean' ? v.hints : d.hints,
+    keys: parseBindings(v.keys),
   };
 }
 
@@ -191,6 +201,7 @@ function parseGame(v: unknown): GameSave | null {
     bosses: strList(v.bosses),
     villages: numList(v.villages),
     explored: str(v.explored, ''),
+    pins: parsePins(v.pins),
   };
 }
 

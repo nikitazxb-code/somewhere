@@ -37,9 +37,24 @@ export function getLang(): Lang {
   return current;
 }
 
-/** Перевод по ключу. Подстановка {name} из params. Нет ключа: вернёт сам ключ. */
+/** Подпись клавиши действия для {key:действие}; задаётся настройками управления. */
+let keyName: (action: string) => string | null = () => null;
+
+export function setKeyNamer(fn: (action: string) => string | null): void {
+  keyName = fn;
+}
+
+export function hasKey(key: string): boolean {
+  return key in DICTS[current] || key in DICTS.en;
+}
+
+/**
+ * Перевод по ключу. Подстановка {name} из params и {key:действие} — текущая клавиша.
+ * Нет ключа: вернёт сам ключ.
+ */
 export function t(key: string, params?: Record<string, string | number>): string {
-  const s = DICTS[current][key] ?? DICTS.en[key] ?? key;
+  let s = DICTS[current][key] ?? DICTS.en[key] ?? key;
+  if (s.includes('{key:')) s = s.replace(/\{key:(\w+)\}/g, (m, a: string) => keyName(a) ?? m);
   if (!params) return s;
   return s.replace(/\{(\w+)\}/g, (m, p: string) => (p in params ? String(params[p]) : m));
 }

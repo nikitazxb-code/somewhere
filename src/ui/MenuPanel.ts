@@ -4,12 +4,22 @@ import { Button, MIN_BUTTON_CSS } from './Button';
 import { UI_FONT } from './font';
 import type { Insets } from './safeArea';
 
-/** Строка меню: кнопка или регулятор «− значение +». */
+/** Строка меню: кнопка, регулятор «− значение +», вкладки, клавиша управления или поясняющий текст. */
 export type MenuRow =
-  | { kind: 'button'; id: string; text: string; primary?: boolean }
-  | { kind: 'stepper'; id: string; label: string; value: string };
+  | {
+      kind: 'button';
+      id: string;
+      text: string;
+      primary?: boolean;
+      /** Прижата к низу, не прокручивается. */ pinned?: boolean;
+    }
+  | { kind: 'stepper'; id: string; label: string; value: string }
+  | { kind: 'tabs'; id: string; tabs: { id: string; text: string }[]; active: string }
+  | { kind: 'bind'; id: string; label: string; value: string; active?: boolean }
+  | { kind: 'note'; id: string; text: string };
 
 export interface MenuHooks {
+  /** Кнопка, клавиша управления или вкладка (id вкладки). */
   select(id: string): void;
   step(id: string, dir: -1 | 1): void;
   /** Esc или фон: закрыть (если меню можно закрыть). */
@@ -18,18 +28,20 @@ export interface MenuHooks {
 
 interface RowView {
   row: MenuRow;
-  main: Button | null;
-  minus: Button | null;
-  plus: Button | null;
-  label: Phaser.GameObjects.Text | null;
-  value: Phaser.GameObjects.Text | null;
+  buttons: Button[];
+  /** Для вкладок: id каждой кнопки. */
+  ids: string[];
+  texts: Phaser.GameObjects.Text[];
   y: number;
+  h: number;
 }
 
 const ROW_GAP = 10;
-const PANEL_W = 340;
+const PANEL_W = 360;
+/** Сдвиг пальца, после которого нажатие становится прокруткой, CSS-пиксели. */
+const DRAG_CSS = 8;
 
-/** Простое меню по центру: главное меню, пауза, настройки. Касание, мышь и клавиатура. */
+/** Меню по центру: главное, пауза, настройки. Касание, мышь, колесо и клавиатура; длинный список прокручивается. */
 export class MenuPanel {
   visible = false;
   private shade: Phaser.GameObjects.Rectangle | null;
@@ -41,6 +53,11 @@ export class MenuPanel {
   private focus = 0;
   private size = { w: 1, h: 1, u: 1 };
   private safe: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** Прокрутка списка, реальные пиксели. */
+  private scroll = 0;
+  private maxScroll = 0;
+  private view = { top: 0, bottom: 0, x: 0, w: 0 };
+  private drag: { y: number; scroll: number; moved: boolean } | null = null;
 
   constructor(
     private scene: Phaser.Scene,
@@ -69,56 +86,70 @@ export class MenuPanel {
       .setDepth(this.depth + 3);
   }
 
-  /** Показать меню; строки пересоздаются. */
-  open(title: string, rows: MenuRow[], note = ''): void {
+  /** Показать меню; строки пересоздаются. keepScroll — не сбрасывать прокрутку (обновление того же экрана). */
+  open(title: string, rows: MenuRow[], note = '', keepScroll = false): void {
     this.clearRows();
+    if (!keepScroll) this.scroll = 0;
     this.title.setText(title);
     this.note.setText(note);
     const d = this.depth + 2;
     for (const row of rows) {
-      if (row.kind === 'button')
-        this.rows.push({
-          row,
-          main: new Button(this.scene, row.text, !!row.primary, d),
-          minus: null,
-          plus: null,
-          label: null,
-          value: null,
-          y: 0,
-        });
-      else
-        this.rows.push({
-          row,
-          main: null,
-          minus: new Button(this.scene, '−', false, d),
-          plus: new Button(this.scene, '+', false, d),
-          label: this.text(15).setText(row.label),
-          value: this.text(16).setText(row.value),
-          y: 0,
-        });
+      const v: RowView = { row, buttons: [], ids: [], texts: [], y: 0, h: 0 };
+      switch (row.kind) {
+        case 'button':
+          v.buttons.push(new Button(this.scene, row.text, !!row.primary, d));
+          break;
+        case 'stepper':
+          v.buttons.push(new Button(this.scene, '−', false, d), new Button(this.scene, '+', false, d));
+          v.texts.push(this.text(15).setText(row.label), this.text(16).setText(row.value));
+          break;
+        case 'tabs':
+          for (const tab of row.tabs) {
+            const b = new Button(this.scene, tab.text, tab.id === row.active, d);
+            b.fontCss = 13;
+            v.buttons.push(b);
+            v.ids.push(tab.id);
+          }
+          break;
+        case 'bind':
+          v.buttons.push(new Button(this.scene, '', !!row.active, d));
+          v.texts.push(
+            this.text(15).setText(row.label).setOrigin(0, 0.5),
+            this.text(15)
+              .setText(row.value)
+              .setOrigin(1, 0.5)
+              .setColor(css(row.active ? 'uiAccent' : 'uiText')),
+          );
+          break;
+        case 'note':
+          v.texts.push(this.text(13).setText(row.text).setOrigin(0.5, 0).setColor(css('uiTextDim')));
+          break;
+      }
+      this.rows.push(v);
     }
     this.focus = Math.min(this.focus, Math.max(0, this.rows.length - 1));
+    if (!this.focusable(this.focus)) this.moveFocus(1);
     this.visible = true;
-    this.layout(this.size.w, this.size.h, this.size.u, this.safe);
+    this.relayout();
   }
 
-  /** Обновить значения регуляторов без пересоздания. */
+  /** Обновить значение регулятора или клавиши без пересоздания. */
   setValue(id: string, value: string): void {
     const r = this.rows.find((v) => v.row.id === id);
-    if (r?.row.kind === 'stepper') {
+    if (r?.row.kind === 'stepper' || r?.row.kind === 'bind') {
       r.row.value = value;
-      r.value?.setText(value);
+      r.texts[1]?.setText(value);
     }
   }
 
   private clearRows(): void {
     for (const r of this.rows) {
-      for (const b of [r.main, r.minus, r.plus]) b?.destroy();
-      r.label?.destroy();
-      r.value?.destroy();
+      for (const b of r.buttons) b.destroy();
+      for (const t of r.texts) t.destroy();
     }
     this.rows = [];
     this.pressed = null;
+    this.drag = null;
   }
 
   setVisible(v: boolean): void {
@@ -126,11 +157,16 @@ export class MenuPanel {
       this.visible = false;
       this.clearRows();
       this.focus = 0;
+      this.scroll = 0;
     }
     this.shade?.setVisible(v);
     this.gfx.setVisible(v);
     this.title.setVisible(v);
     this.note.setVisible(v);
+  }
+
+  private relayout(): void {
+    this.layout(this.size.w, this.size.h, this.size.u, this.safe);
   }
 
   layout(w: number, h: number, u: number, safe: Insets): void {
@@ -140,21 +176,38 @@ export class MenuPanel {
     if (!this.visible || w < 100 * u) return;
     this.setVisible(true);
     this.shade?.setSize(w, h);
-    for (const txt of [this.title, this.note, ...this.rows.flatMap((r) => [r.label, r.value])]) {
-      if (!txt) continue;
+    for (const txt of [this.title, this.note, ...this.rows.flatMap((r) => r.texts)]) {
       const fs = Math.round((txt.getData('sizeCss') as number) * u);
       txt.setFontSize(fs).setStroke(css('outline'), Math.max(2, Math.round(fs * 0.2)));
     }
     const availW = w - safe.left - safe.right;
-    const pw = Math.min(PANEL_W * u, availW - 24 * u);
+    const pw = Math.min(PANEL_W * u, availW - 32 * u);
     const cx = safe.left + availW / 2;
     const bh = MIN_BUTTON_CSS * u;
-    const rowH = (r: RowView) => (r.row.kind === 'stepper' ? bh + 28 * u : bh);
     this.title.setWordWrapWidth(pw, true);
     this.note.setWordWrapWidth(pw, true);
-    const head = this.title.height + (this.note.text ? this.note.height + 8 * u : 0) + 18 * u;
-    const body = this.rows.reduce((s, r) => s + rowH(r) + ROW_GAP * u, 0);
-    const total = head + body + 16 * u;
+    for (const r of this.rows) {
+      if (r.row.kind === 'note') r.texts[0]?.setWordWrapWidth(pw, true);
+      r.h =
+        r.row.kind === 'stepper'
+          ? bh + 28 * u
+          : r.row.kind === 'note'
+            ? (r.texts[0]?.height ?? 0) + 4 * u
+            : bh;
+    }
+    // Вкладки стоят на месте, остальное прокручивается
+    const fixed = this.rows.filter((r) => r.row.kind === 'tabs');
+    const pinned = this.rows.filter((r) => this.isPinned(r));
+    const list = this.rows.filter((r) => r.row.kind !== 'tabs' && !this.isPinned(r));
+    const foot = pinned.reduce((s, r) => s + r.h + ROW_GAP * u, 0);
+    const head =
+      (this.title.text ? this.title.height + 14 * u : 0) +
+      (this.note.text ? this.note.height + 10 * u : 0) +
+      fixed.reduce((s, r) => s + r.h + ROW_GAP * u, 0) +
+      foot;
+    const body = list.reduce((s, r) => s + r.h + ROW_GAP * u, 0);
+    const availH = h - safe.top - safe.bottom - 24 * u;
+    const total = Math.min(availH, head + body + 16 * u);
     const top = safe.top + Math.max(12 * u, (h - safe.top - safe.bottom - total) / 2);
     const g = this.gfx;
     g.clear();
@@ -168,48 +221,172 @@ export class MenuPanel {
       g.lineStyle(Math.max(2, Math.round(2 * u)), PALETTE.uiBorder, 1);
       g.strokeRect(cx - pw / 2 - 16 * u, top - 12 * u, pw + 32 * u, total + 12 * u);
     }
-    this.title.setPosition(Math.round(cx), Math.round(top + this.title.height / 2));
-    this.note.setPosition(Math.round(cx), Math.round(top + this.title.height + 8 * u));
-    let y = top + head;
-    this.rows.forEach((r, i) => {
+    let y = top;
+    if (this.title.text) {
+      this.title.setPosition(Math.round(cx), Math.round(y + this.title.height / 2));
+      y += this.title.height + 14 * u;
+    }
+    if (this.note.text) {
+      this.note.setPosition(Math.round(cx), Math.round(y));
+      y += this.note.height + 10 * u;
+    }
+    for (const r of fixed) {
       r.y = y;
-      if (r.main) r.main.layout(cx, y + bh / 2, pw, u);
-      else {
-        r.label?.setPosition(Math.round(cx), Math.round(y + 10 * u));
+      y += r.h + ROW_GAP * u;
+    }
+    const viewTop = y;
+    const viewBottom = top + total - 4 * u - foot;
+    let fy = viewBottom + ROW_GAP * u;
+    for (const r of pinned) {
+      r.y = fy;
+      fy += r.h + ROW_GAP * u;
+    }
+    this.view = { top: viewTop, bottom: viewBottom, x: cx - pw / 2, w: pw };
+    this.maxScroll = Math.max(0, body - (viewBottom - viewTop));
+    this.scroll = Math.min(this.maxScroll, Math.max(0, this.scroll));
+    let ly = viewTop - this.scroll;
+    for (const r of list) {
+      r.y = ly;
+      ly += r.h + ROW_GAP * u;
+    }
+    for (const r of this.rows) this.place(r, cx, pw, u, this.isFixed(r) || this.inView(r));
+    // Рамка фокуса для клавиатуры
+    const f = this.rows[this.focus];
+    if (f && (this.isFixed(f) || this.inView(f))) {
+      g.lineStyle(Math.max(1, Math.round(1.5 * u)), PALETTE.uiAccent, 0.9);
+      g.strokeRect(cx - pw / 2 - 5 * u, f.y - 4 * u, pw + 10 * u, f.h + 8 * u);
+    }
+    // Полоса прокрутки
+    if (this.maxScroll > 0) {
+      const trackH = viewBottom - viewTop;
+      const barH = Math.max(24 * u, (trackH * trackH) / (trackH + this.maxScroll));
+      const by = viewTop + ((trackH - barH) * this.scroll) / this.maxScroll;
+      g.fillStyle(PALETTE.uiBorder, 0.8).fillRect(cx + pw / 2 + 6 * u, by, Math.max(2, 3 * u), barH);
+    }
+  }
+
+  private isPinned(r: RowView): boolean {
+    return r.row.kind === 'button' && !!r.row.pinned;
+  }
+
+  /** Строка не прокручивается: вкладки сверху или прижатая кнопка снизу. */
+  private isFixed(r: RowView): boolean {
+    return r.row.kind === 'tabs' || this.isPinned(r);
+  }
+
+  private inView(r: RowView): boolean {
+    return r.y >= this.view.top - 1 && r.y + r.h <= this.view.bottom + 1;
+  }
+
+  private place(r: RowView, cx: number, pw: number, u: number, show: boolean): void {
+    for (const b of r.buttons) b.setVisible(show);
+    for (const t of r.texts) t.setVisible(show);
+    if (!show) return;
+    const bh = MIN_BUTTON_CSS * u;
+    const y = r.y;
+    switch (r.row.kind) {
+      case 'button':
+        r.buttons[0]?.layout(cx, y + bh / 2, pw, u);
+        break;
+      case 'stepper': {
+        r.texts[0]?.setPosition(Math.round(cx), Math.round(y + 10 * u));
         const by = y + 28 * u + bh / 2;
         const bw = Math.max(MIN_BUTTON_CSS * u, pw * 0.22);
-        r.minus?.layout(cx - pw / 2 + bw / 2, by, bw, u);
-        r.plus?.layout(cx + pw / 2 - bw / 2, by, bw, u);
-        r.value?.setPosition(Math.round(cx), Math.round(by));
+        r.buttons[0]?.layout(cx - pw / 2 + bw / 2, by, bw, u);
+        r.buttons[1]?.layout(cx + pw / 2 - bw / 2, by, bw, u);
+        r.texts[1]?.setPosition(Math.round(cx), Math.round(by));
+        break;
       }
-      // Рамка фокуса для клавиатуры
-      if (i === this.focus) {
-        g.lineStyle(Math.max(1, Math.round(1.5 * u)), PALETTE.uiAccent, 0.9);
-        g.strokeRect(cx - pw / 2 - 5 * u, y - 4 * u, pw + 10 * u, rowH(r) + 8 * u);
+      case 'tabs': {
+        const n = r.buttons.length;
+        const gap = 4 * u;
+        const tw = (pw - gap * (n - 1)) / n;
+        r.buttons.forEach((b, i) => b.layoutRect(cx - pw / 2 + i * (tw + gap), y, tw, bh, u));
+        break;
       }
-      y += rowH(r) + ROW_GAP * u;
-    });
+      case 'bind':
+        r.buttons[0]?.layout(cx, y + bh / 2, pw, u);
+        r.texts[0]?.setPosition(Math.round(cx - pw / 2 + 14 * u), Math.round(y + bh / 2));
+        r.texts[1]?.setPosition(Math.round(cx + pw / 2 - 14 * u), Math.round(y + bh / 2));
+        break;
+      case 'note':
+        r.texts[0]?.setPosition(Math.round(cx), Math.round(y));
+        break;
+    }
   }
 
   private hit(x: number, y: number): Button | null {
-    for (const r of this.rows) for (const b of [r.main, r.minus, r.plus]) if (b?.contains(x, y)) return b;
+    for (const r of this.rows) {
+      if (!this.isFixed(r) && !this.inView(r)) continue;
+      for (const b of r.buttons) if (b.contains(x, y)) return b;
+    }
     return null;
+  }
+
+  private insideList(x: number, y: number): boolean {
+    const v = this.view;
+    return y >= v.top && y <= v.bottom && x >= v.x - 24 * this.size.u && x <= v.x + v.w + 24 * this.size.u;
   }
 
   down(x: number, y: number): void {
     this.pressed = this.hit(x, y);
     this.pressed?.setPressed(true);
+    this.drag = this.maxScroll > 0 && this.insideList(x, y) ? { y, scroll: this.scroll, moved: false } : null;
+  }
+
+  /** Перетаскивание прокручивает длинный список. */
+  move(_x: number, y: number): void {
+    const d = this.drag;
+    if (!d) return;
+    if (!d.moved && Math.abs(y - d.y) < DRAG_CSS * this.size.u) return;
+    if (!d.moved) {
+      d.moved = true;
+      this.pressed?.setPressed(false);
+      this.pressed = null;
+    }
+    this.scroll = d.scroll - (y - d.y);
+    this.relayout();
+  }
+
+  /** Колесо мыши. */
+  wheel(dy: number): void {
+    if (!this.visible || this.maxScroll <= 0) return;
+    this.scroll += dy;
+    this.relayout();
   }
 
   up(x: number, y: number): void {
+    this.drag = null;
     const was = this.pressed;
     this.pressed = null;
     was?.setPressed(false);
     if (!was || this.hit(x, y) !== was) return;
-    const r = this.rows.find((v) => v.main === was || v.minus === was || v.plus === was);
+    const r = this.rows.find((v) => v.buttons.includes(was));
     if (!r) return;
-    if (r.main) this.hooks.select(r.row.id);
-    else this.hooks.step(r.row.id, was === r.plus ? 1 : -1);
+    const i = r.buttons.indexOf(was);
+    this.focus = this.rows.indexOf(r);
+    if (r.row.kind === 'stepper') this.hooks.step(r.row.id, i === 1 ? 1 : -1);
+    else if (r.row.kind === 'tabs') this.hooks.select(r.ids[i] ?? r.row.id);
+    else this.hooks.select(r.row.id);
+  }
+
+  private focusable(i: number): boolean {
+    const r = this.rows[i];
+    return !!r && r.row.kind !== 'note';
+  }
+
+  private moveFocus(dir: 1 | -1): void {
+    const n = this.rows.length;
+    for (let k = 0; k < n; k++) {
+      this.focus = (this.focus + dir + n) % n;
+      if (this.focusable(this.focus)) break;
+    }
+    // Прокрутить к строке в фокусе
+    const r = this.rows[this.focus];
+    if (r && !this.isFixed(r)) {
+      if (r.y < this.view.top) this.scroll -= this.view.top - r.y;
+      else if (r.y + r.h > this.view.bottom) this.scroll += r.y + r.h - this.view.bottom;
+    }
   }
 
   /** Клавиатура: стрелки, Enter и Пробел. Esc отдаётся наружу (без preventDefault). */
@@ -219,22 +396,28 @@ export class MenuPanel {
     switch (e.code) {
       case 'ArrowDown':
       case 'KeyS':
-        this.focus = (this.focus + 1) % this.rows.length;
+        this.moveFocus(1);
         break;
       case 'ArrowUp':
       case 'KeyW':
-        this.focus = (this.focus - 1 + this.rows.length) % this.rows.length;
+        this.moveFocus(-1);
         break;
       case 'ArrowLeft':
       case 'ArrowRight':
       case 'KeyA':
-      case 'KeyD':
-        if (r?.row.kind === 'stepper')
-          this.hooks.step(r.row.id, e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : -1);
+      case 'KeyD': {
+        const dir = e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : -1;
+        if (r?.row.kind === 'stepper') this.hooks.step(r.row.id, dir);
+        else if (r?.row.kind === 'tabs') {
+          const i = r.row.tabs.findIndex((tb) => tb.id === (r.row.kind === 'tabs' ? r.row.active : ''));
+          const next = r.row.tabs[(i + dir + r.row.tabs.length) % r.row.tabs.length];
+          if (next) this.hooks.select(next.id);
+        }
         return;
+      }
       case 'Enter':
       case 'Space':
-        if (r?.row.kind === 'button') this.hooks.select(r.row.id);
+        if (r?.row.kind === 'button' || r?.row.kind === 'bind') this.hooks.select(r.row.id);
         return;
       case 'Escape':
         this.hooks.close?.();
@@ -242,6 +425,6 @@ export class MenuPanel {
       default:
         return;
     }
-    this.layout(this.size.w, this.size.h, this.size.u, this.safe);
+    this.relayout();
   }
 }

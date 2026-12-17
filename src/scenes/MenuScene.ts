@@ -4,12 +4,11 @@ import { TileId } from '../art/tiles';
 import { heroFrame, TEX } from '../art/textures';
 import { getContext, type GameContext } from '../systems/context';
 import { t } from '../systems/I18n';
-import { applySettings } from '../systems/settings';
 import { UI_FONT } from '../ui/font';
 import { MenuPanel } from '../ui/MenuPanel';
 import { showNewGameForm } from '../ui/newGameForm';
 import { readSafeArea, type Insets } from '../ui/safeArea';
-import { settingsRows, settingValue, stepSetting } from '../ui/settingsMenu';
+import { SettingsScreen } from '../ui/settingsMenu';
 import { parseSeed } from '../world/rng';
 
 type Screen = 'main' | 'settings' | 'form';
@@ -23,6 +22,7 @@ export class MenuScene extends Phaser.Scene {
   private fire!: Phaser.GameObjects.Sprite;
   private title!: Phaser.GameObjects.Text;
   private panel!: MenuPanel;
+  private settings!: SettingsScreen;
   private screen: Screen = 'main';
   private removeForm: (() => void) | null = null;
 
@@ -51,6 +51,18 @@ export class MenuScene extends Phaser.Scene {
       10,
       false,
     );
+    this.settings = new SettingsScreen(this.ctx, this.panel, {
+      back: () => this.showMain(),
+      langChanged: () => {
+        this.settings.open(true);
+        this.layout();
+      },
+      uiChanged: () => {
+        this.settings.open(true);
+        this.layout();
+      },
+      changed: () => this.events.emit('settings-changed'),
+    });
     this.showMain();
     this.layout();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
@@ -61,7 +73,17 @@ export class MenuScene extends Phaser.Scene {
     });
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => this.panel.down(p.x, p.y));
     this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => this.panel.up(p.x, p.y));
-    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.panel.key(e));
+    this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => {
+      if (p.isDown) this.panel.move(p.x, p.y);
+    });
+    this.input.on(
+      Phaser.Input.Events.POINTER_WHEEL,
+      (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.panel.wheel(dy),
+    );
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (this.screen === 'settings' && this.settings.key(e)) return;
+      this.panel.key(e);
+    });
     // Меню интерактивно: игрок может играть
     this.ctx.platform.gameReady();
     this.ctx.audio.setTrack('menu');
@@ -97,7 +119,11 @@ export class MenuScene extends Phaser.Scene {
       .setWordWrapWidth(w - 32 * u, true)
       .setPosition(Math.round(w / 2), Math.round(this.safe.top + 24 * u + fs / 2));
     const panelTop = this.title.y + this.title.height / 2 + 4 * u;
-    this.panel.layout(w, Math.min(h, by - 24 * zoom), u, { ...this.safe, top: panelTop });
+    // В настройках длинный список: костёр и герой уступают место
+    const full = this.screen === 'settings';
+    this.fire.setVisible(!full);
+    this.hero.setVisible(!full);
+    this.panel.layout(w, full ? h : Math.min(h, by - 24 * zoom), u, { ...this.safe, top: panelTop });
   }
 
   private showMain(): void {
@@ -115,34 +141,26 @@ export class MenuScene extends Phaser.Scene {
 
   private showSettings(): void {
     this.screen = 'settings';
-    this.panel.open(t('settings.title'), settingsRows(this.ctx.saves.file.settings));
+    this.settings.tab = 'sound';
+    this.settings.open();
     this.layout();
   }
 
   private select(id: string): void {
     this.ctx.audio.play('click');
+    if (this.screen === 'settings' && this.settings.select(id)) return;
     if (id === 'continue') this.continueGame();
     else if (id === 'new') this.openForm();
     else if (id === 'settings') this.showSettings();
-    else if (id === 'back') this.back();
   }
 
   private step(id: string, dir: -1 | 1): void {
-    const s = this.ctx.saves.file.settings;
-    if (!stepSetting(s, id, dir)) return;
-    applySettings(this.ctx);
-    if (id === 'lang' || id === 'ui') {
-      // Язык и размер меняют все подписи: пересобрать экран настроек
-      this.showSettings();
-      return;
-    }
-    this.panel.setValue(id, settingValue(s, id));
-    this.events.emit('settings-changed');
+    if (this.screen === 'settings') this.settings.step(id, dir);
   }
 
   private back(): void {
-    if (this.screen === 'settings') void this.ctx.saves.flush();
-    if (this.screen !== 'main') this.showMain();
+    if (this.screen === 'settings') this.settings.select('back');
+    else if (this.screen !== 'main') this.showMain();
   }
 
   private openForm(): void {
