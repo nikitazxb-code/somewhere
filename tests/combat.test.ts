@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import itemsJson from '../data/items.json';
 import lootJson from '../data/loot.json';
 import mobsJson from '../data/mobs.json';
+import perksJson from '../data/perks.json';
 import { GAME_DATA } from '../src/data/gameData';
 import { parseGameData, parseItems, parseMobs } from '../src/data/validate';
 import {
@@ -127,7 +128,7 @@ describe('игровые данные', () => {
 
     const loot = clone(lootJson) as { tables: Record<string, { drops: { item: string }[] }> };
     (loot.tables.wolf as { drops: { item: string }[] }).drops[0] = { item: 'nothing' } as { item: string };
-    expect(() => parseGameData(itemsJson, mobsJson, loot)).toThrow();
+    expect(() => parseGameData(itemsJson, mobsJson, loot, perksJson)).toThrow();
 
     const loot2 = clone(lootJson) as { tables: Record<string, { drops: { item: string }[] }> };
     (loot2.tables.wolf as { drops: { item: string; chance: number; count: number[] }[] }).drops[0] = {
@@ -135,7 +136,7 @@ describe('игровые данные', () => {
       chance: 0.5,
       count: [1, 1],
     };
-    expect(() => parseGameData(itemsJson, mobsJson, loot2)).toThrow(/nothing/);
+    expect(() => parseGameData(itemsJson, mobsJson, loot2, perksJson)).toThrow(/nothing/);
   });
 });
 

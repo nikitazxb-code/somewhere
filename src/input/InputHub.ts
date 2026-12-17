@@ -2,7 +2,7 @@ import { Emitter } from '../platform/Emitter';
 import type { Vec2 } from './moveVector';
 
 export type InputScheme = 'keyboard' | 'mouse' | 'touch';
-export type InputAction = 'attack' | 'action' | 'dodge';
+export type InputAction = 'attack' | 'action' | 'dodge' | 'quick';
 
 /**
  * Общее состояние ввода. Пишут его клавиатура (GameScene) и указатели (UIScene),

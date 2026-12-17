@@ -66,6 +66,7 @@ export class GameScene extends Phaser.Scene {
   private mobs!: MobManager;
   private combat!: CombatSystem;
   private rng!: Rng;
+  private effects!: Effects;
   private campfire!: Phaser.GameObjects.Sprite;
   private respawnPoint: Vec2 = { x: 0, y: 0 };
   private nearFire = false;
@@ -98,6 +99,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player = new Player(this, this.respawnPoint.x, this.respawnPoint.y);
     this.mobs = new MobManager(this, store, this.rng);
+    this.effects = new Effects(this);
     this.mobs.safePoints = [{ x: fx, y: fy }];
     this.combat = new CombatSystem(
       this.hero,
@@ -105,12 +107,16 @@ export class GameScene extends Phaser.Scene {
       this.mobs,
       new Projectiles(this),
       new Drops(this),
-      new Effects(this),
+      this.effects,
       store,
       this.rng,
       (key, params) => this.notify(key, params),
     );
     this.combat.onPlayerDeath = () => this.onDeath();
+    this.hero.leveledUp.on((lv) => {
+      this.notify('toast.levelUp', { n: lv });
+      this.effects.puff(this.player.x, this.player.cy, 1.4);
+    });
     if (DEBUG) this.debugGfx = this.add.graphics().setDepth(1e6);
 
     this.setupKeyboard();
@@ -155,6 +161,7 @@ export class GameScene extends Phaser.Scene {
     kb.addKey(K.SPACE).on('down', () => this.ctx.input.press('attack'));
     kb.addKey(K.E).on('down', () => this.ctx.input.press('action'));
     kb.addKey(K.SHIFT).on('down', () => this.ctx.input.press('dodge'));
+    kb.addKey(K.ONE).on('down', () => this.ctx.input.press('quick'));
     // Esc не перехватываем (без preventDefault): окна закроются на следующих этапах
     kb.removeCapture(K.ESC);
     kb.on('keydown', () => this.ctx.input.setScheme('keyboard'));
@@ -256,6 +263,7 @@ export class GameScene extends Phaser.Scene {
       input.consume('attack');
       input.consume('dodge');
       input.consume('action');
+      input.consume('quick');
     } else {
       this.handlePointerTargets();
       if (length(input.keys) > 0 || length(input.stick) > 0) {
@@ -278,9 +286,11 @@ export class GameScene extends Phaser.Scene {
       if (input.consume('attack')) this.combat.playerAttack(this.aimDir(move));
       if (input.consume('dodge')) this.tryDodge(move, center);
       if (input.consume('action')) this.doAction();
+      if (input.consume('quick')) this.quickHeal();
     }
 
     this.hero.regen(dt);
+    this.player.moveMul = this.hero.speedMul();
     const vel = this.player.tick(dt, move);
     if (!dead) {
       const store = this.world.store;
@@ -362,6 +372,29 @@ export class GameScene extends Phaser.Scene {
       this.engage = null;
     }
     this.player.dodge(dir);
+  }
+
+  /** Предложение перков на выбор (пусто, если выбирать нечего). */
+  perkOffer(): string[] {
+    return this.hero.ensureOffer(() => this.rng.next());
+  }
+
+  /** Быстрый слот: подходящее зелье или еда. */
+  quickHeal(): void {
+    const id = this.hero.quickHealItem();
+    if (!id) {
+      this.notify('toast.noHeal');
+      return;
+    }
+    this.useItem(id);
+  }
+
+  /** Использовать расходник (быстрый слот или инвентарь). */
+  useItem(id: string): void {
+    if (this.player.dead) return;
+    const r = this.hero.useItem(id);
+    if (r === 'ok') this.notify('toast.used', { name: `item.${id}` });
+    else if (r === 'full') this.notify('toast.hpFull');
   }
 
   /** Кнопка действия: у костра — отдых и новая точка возрождения. */

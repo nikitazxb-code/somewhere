@@ -1,6 +1,9 @@
 import { GAME_DATA } from '../data/gameData';
-import type { ArmorSlot, ItemDef, WeaponStats } from '../data/types';
+import type { ArmorSlot, ItemDef, PerkDef, PerkStat, WeaponStats } from '../data/types';
 import { Emitter } from '../platform/Emitter';
+import type { RandomFn } from './combat';
+import { levelBonus } from './combat';
+import { applyXp, LEVEL_HP, MAX_LEVEL, offerPerks, perkTotal, pickHealItem, xpToNext } from './progression';
 
 export const START_WEAPON = 'sword_old';
 export const BASE_HP = 100;
@@ -9,7 +12,9 @@ export const BASE_STAMINA = 100;
 export const STAMINA_REGEN = 30;
 export const DODGE_STAMINA = 30;
 
-/** Статы героя, кошелёк и сумка. Без Phaser: сериализуется на этапе 7. */
+export type UseResult = 'ok' | 'full' | 'none';
+
+/** Статы героя, кошелёк, сумка, уровень и перки. Без Phaser: сериализуется на этапе 7. */
 export class HeroState {
   maxHp = BASE_HP;
   hp = BASE_HP;
@@ -21,10 +26,21 @@ export class HeroState {
   weaponId = START_WEAPON;
   readonly equipped: Partial<Record<ArmorSlot, string>> = {};
   readonly inventory = new Map<string, number>();
+  /** Ранги взятых перков. */
+  readonly perks = new Map<string, number>();
+  /** Сколько перков ещё можно выбрать. */
+  pendingPerks = 0;
+  /** Текущее предложение перков: не меняется, пока игрок не выберет. */
+  perkOffer: string[] = [];
   /** Любое изменение, которое видно в интерфейсе. */
   readonly changed = new Emitter<void>();
+  /** Новый уровень (номер уровня). */
+  readonly leveledUp = new Emitter<number>();
 
-  constructor(private items: Map<string, ItemDef> = GAME_DATA.items) {}
+  constructor(
+    private items: ReadonlyMap<string, ItemDef> = GAME_DATA.items,
+    private perkDefs: ReadonlyMap<string, PerkDef> = GAME_DATA.perks,
+  ) {}
 
   get weapon(): WeaponStats {
     const w = this.items.get(this.weaponId)?.weapon;
@@ -36,11 +52,45 @@ export class HeroState {
     return this.hp > 0;
   }
 
-  /** Сумма защиты надетой брони. */
+  /** Сумма эффекта взятых перков. */
+  perk(stat: PerkStat): number {
+    return perkTotal(stat, this.perks, this.perkDefs);
+  }
+
+  /** Сумма защиты надетой брони и перков. */
   armorValue(): number {
-    let sum = 0;
+    let sum = this.perk('armor');
     for (const id of Object.values(this.equipped)) sum += (id && this.items.get(id)?.armor?.defense) || 0;
     return sum;
+  }
+
+  /** Прибавка к урону оружия: уровень и перки. */
+  damageBonus(): number {
+    return levelBonus(this.level) + this.perk('damage');
+  }
+
+  /** Урон текущего оружия с бонусами (без разброса). */
+  attackPower(): number {
+    return this.weapon.damage + this.damageBonus();
+  }
+
+  /** Перезарядка удара с учётом перков, с. */
+  attackCooldown(): number {
+    return this.weapon.cooldown * Math.max(0.5, 1 - this.perk('attackSpeedPct') / 100);
+  }
+
+  speedMul(): number {
+    return 1 + this.perk('speedPct') / 100;
+  }
+
+  /** Множитель для процентных перков (золото, опыт, лечение). */
+  pctMul(stat: 'goldPct' | 'xpPct' | 'healPct'): number {
+    return 1 + this.perk(stat) / 100;
+  }
+
+  /** Сколько опыта нужно до следующего уровня (0 на последнем). */
+  get xpNeeded(): number {
+    return this.level >= MAX_LEVEL ? 0 : xpToNext(this.level);
   }
 
   count(id: string): number {
@@ -68,9 +118,52 @@ export class HeroState {
     this.changed.emit();
   }
 
-  addXp(n: number): void {
-    this.xp += n;
+  /** Опыт; при новом уровне: больше здоровья, полное восстановление и перк на выбор. */
+  addXp(n: number): number {
+    const r = applyXp(this.level, this.xp, n);
+    this.xp = r.xp;
+    if (r.gained > 0) {
+      this.level = r.level;
+      this.pendingPerks += r.gained;
+      this.recalc();
+      this.hp = this.maxHp;
+      this.stamina = this.maxStamina;
+      this.leveledUp.emit(this.level);
+    }
     this.changed.emit();
+    return r.gained;
+  }
+
+  /** Пересчитать предельные значения после уровня или перка. */
+  recalc(): void {
+    const hpBefore = this.maxHp;
+    this.maxHp = BASE_HP + (this.level - 1) * LEVEL_HP + this.perk('maxHp');
+    this.maxStamina = BASE_STAMINA + this.perk('maxStamina');
+    // Прибавка к максимуму сразу добавляется и к текущему здоровью
+    if (this.maxHp > hpBefore) this.hp += this.maxHp - hpBefore;
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.stamina = Math.min(this.stamina, this.maxStamina);
+  }
+
+  /** Предложение перков на выбор; создаётся один раз, пока есть невыбранный перк. */
+  ensureOffer(rand: RandomFn): string[] {
+    if (this.pendingPerks <= 0) return [];
+    if (this.perkOffer.length === 0) {
+      this.perkOffer = offerPerks(this.perkDefs, this.perks, rand);
+      // Все перки взяты полностью: выбирать нечего
+      if (this.perkOffer.length === 0) this.pendingPerks = 0;
+    }
+    return this.perkOffer;
+  }
+
+  choosePerk(id: string): boolean {
+    if (this.pendingPerks <= 0 || !this.perkOffer.includes(id)) return false;
+    this.perks.set(id, (this.perks.get(id) ?? 0) + 1);
+    this.pendingPerks--;
+    this.perkOffer = [];
+    this.recalc();
+    this.changed.emit();
+    return true;
   }
 
   /** Возвращает true, если герой погиб от этого урона. */
@@ -82,8 +175,24 @@ export class HeroState {
   }
 
   heal(n: number): void {
+    if (!this.alive) return;
     this.hp = Math.min(this.maxHp, this.hp + n);
     this.changed.emit();
+  }
+
+  /** Съесть или выпить расходник. */
+  useItem(id: string): UseResult {
+    const heal = this.items.get(id)?.use?.heal ?? 0;
+    if (heal <= 0 || this.count(id) < 1) return 'none';
+    if (this.hp >= this.maxHp) return 'full';
+    this.removeItem(id);
+    this.heal(Math.round(heal * this.pctMul('healPct')));
+    return 'ok';
+  }
+
+  /** Расходник для быстрой кнопки (null — нечего). */
+  quickHealItem(): string | null {
+    return pickHealItem(this.maxHp - this.hp, this.inventory, this.items, this.pctMul('healPct'));
   }
 
   spendStamina(n: number): boolean {
@@ -95,7 +204,8 @@ export class HeroState {
 
   regen(dt: number): void {
     if (this.stamina >= this.maxStamina) return;
-    this.stamina = Math.min(this.maxStamina, this.stamina + STAMINA_REGEN * dt);
+    const rate = STAMINA_REGEN * (1 + this.perk('staminaRegenPct') / 100);
+    this.stamina = Math.min(this.maxStamina, this.stamina + rate * dt);
     this.changed.emit();
   }
 
@@ -114,6 +224,15 @@ export class HeroState {
       this.equipped[def.armor.slot] = id;
     } else return false;
     this.changed.emit();
+    return true;
+  }
+
+  /** Снять броню в сумку. Оружие не снимается: без него нечем драться. */
+  unequip(slot: ArmorSlot): boolean {
+    const id = this.equipped[slot];
+    if (!id) return false;
+    delete this.equipped[slot];
+    this.addItem(id);
     return true;
   }
 

@@ -9,6 +9,8 @@ import type { Insets } from './safeArea';
 interface TouchButton {
   action: InputAction;
   icon: Phaser.GameObjects.Image;
+  /** Иконка из текстуры предметов (масштаб под размер 12). */
+  item: boolean;
   x: number;
   y: number;
   r: number;
@@ -48,12 +50,18 @@ export class TouchControls {
     const make = (action: InputAction, icon: IconName): TouchButton => ({
       action,
       icon: scene.add.image(0, 0, TEX.icons, icon).setDepth(11),
+      item: false,
       x: 0,
       y: 0,
       r: 30,
       pointerId: null,
     });
-    this.buttons = [make('attack', 'attack'), make('action', 'action'), make('dodge', 'dodge')];
+    const quick: TouchButton = {
+      ...make('quick', 'action'),
+      icon: scene.add.image(0, 0, TEX.items, 'potion_small').setDepth(11),
+      item: true,
+    };
+    this.buttons = [make('attack', 'attack'), make('action', 'action'), make('dodge', 'dodge'), quick];
   }
 
   layout(w: number, h: number, u: number, safe: Insets): void {
@@ -61,8 +69,8 @@ export class TouchControls {
     const pad = 20 * u;
     const big = Math.max(40 * u, (MIN_TOUCH_CSS / 2) * u);
     const small = Math.max(30 * u, (MIN_TOUCH_CSS / 2) * u);
-    const [attack, action, dodge] = this.buttons;
-    if (!attack || !action || !dodge) return;
+    const [attack, action, dodge, quick] = this.buttons;
+    if (!attack || !action || !dodge || !quick) return;
     attack.r = big;
     attack.x = w - safe.right - pad - big;
     attack.y = h - safe.bottom - pad - big;
@@ -72,9 +80,13 @@ export class TouchControls {
     action.r = small;
     action.x = attack.x + big - small;
     action.y = attack.y - big - 16 * u - small;
+    // Лечение по диагонали между уворотом и действием
+    quick.r = small;
+    quick.x = dodge.x;
+    quick.y = action.y;
     for (const b of this.buttons) {
       // Иконка с целым масштабом, чтобы пиксели оставались чёткими
-      const s = Math.max(1, Math.round((b.r * 1.1) / 16));
+      const s = Math.max(1, Math.round((b.r * 1.1) / (b.item ? 12 : 16)));
       b.icon.setPosition(Math.round(b.x), Math.round(b.y)).setScale(s);
     }
     this.stick.r = 52 * u;

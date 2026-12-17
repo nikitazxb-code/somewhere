@@ -5,7 +5,7 @@ import type { Player } from '../entities/Player';
 import { normalize, type Vec2 } from '../input/moveVector';
 import type { ChunkStore } from '../world/ChunkStore';
 import type { Rng } from '../world/rng';
-import { inArc, levelBonus, rollDamage } from './combat';
+import { inArc, rollDamage } from './combat';
 import type { Drops } from './Drops';
 import type { Effects } from './Effects';
 import type { HeroState } from './HeroState';
@@ -92,10 +92,10 @@ export class CombatSystem {
       this.notify('toast.noAmmo');
       return false;
     }
-    if (!this.player.attack(dir, w.cooldown, w.type === 'melee')) return false;
+    if (!this.player.attack(dir, this.hero.attackCooldown(), w.type === 'melee')) return false;
     const d = normalize(Math.hypot(dir.x, dir.y) > 0.01 ? dir : { x: 0, y: 1 });
     const c = this.center;
-    const power = w.damage + levelBonus(this.hero.level);
+    const power = this.hero.attackPower();
     if (w.type === 'melee') {
       this.mobs.forEachActive((m) => {
         if (inArc(m.cx - c.x, m.cy - c.y, d.x, d.y, w.range + m.radius, w.arc)) this.damageMob(m, power, c);
@@ -126,10 +126,13 @@ export class CombatSystem {
     const y = m.y - 2;
     this.effects.puff(x, m.cy, m.def.sprite.size / 16);
     m.disable();
-    this.hero.addXp(m.def.xp);
+    const heal = this.hero.perk('healOnKill');
+    if (heal > 0) this.hero.heal(heal);
+    this.hero.addXp(Math.round(m.def.xp * this.hero.pctMul('xpPct')));
     const table = GAME_DATA.loot.get(m.def.loot);
     if (!table) return;
     const loot = rollLoot(table, this.rand);
+    loot.gold = Math.round(loot.gold * this.hero.pctMul('goldPct'));
     // Золото кучками до 5 монет, чтобы было видно, сколько выпало
     if (loot.gold > 0) {
       const piles = Math.min(5, loot.gold);
@@ -205,7 +208,7 @@ export class CombatSystem {
     return true;
   }
 
-  /** Подбор предмета; лучшее снаряжение надевается сразу (полный инвентарь — этап 4). */
+  /** Подбор предмета; заметно лучшее снаряжение надевается сразу. */
   private pickItem(id: string, count: number): void {
     const def = GAME_DATA.items.get(id);
     if (!def) return;

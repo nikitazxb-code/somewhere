@@ -12,17 +12,19 @@ export class Button {
   private rect = new Phaser.Geom.Rectangle();
   private pressed = false;
   enabled = true;
+  private u = 1;
 
   constructor(
     scene: Phaser.Scene,
     text: string,
     private primary = false,
+    depth = 41,
   ) {
-    this.gfx = scene.add.graphics().setDepth(41);
+    this.gfx = scene.add.graphics().setDepth(depth);
     this.label = scene.add
       .text(0, 0, text, { fontFamily: UI_FONT, color: css('uiText'), align: 'center' })
       .setOrigin(0.5)
-      .setDepth(42);
+      .setDepth(depth + 1);
   }
 
   /** Центр и размер в реальных пикселях; u — CSS-пиксель. */
@@ -34,7 +36,21 @@ export class Button {
     this.draw(u);
   }
 
-  private draw(u = 1): void {
+  /** Прямоугольник по краям (x, y, ширина, высота), высота не меньше 48 CSS. */
+  layoutRect(x: number, y: number, w: number, h: number, u: number): void {
+    this.layout(x + w / 2, y + h / 2, w, u);
+    if (h > MIN_BUTTON_CSS * u) {
+      this.rect.setTo(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      this.draw(u);
+    }
+  }
+
+  setText(text: string): void {
+    this.label.setText(text);
+  }
+
+  private draw(u = this.u): void {
+    this.u = u;
     const g = this.gfx;
     const r = this.rect;
     g.clear();
@@ -54,6 +70,7 @@ export class Button {
   }
 
   setPressed(v: boolean): void {
+    if (this.pressed === v) return;
     this.pressed = v;
     this.draw();
   }

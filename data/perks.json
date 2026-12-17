@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "perks": [
+    { "id": "vigor", "icon": "meat", "maxRank": 3, "effects": { "maxHp": 20 } },
+    { "id": "might", "icon": "sword_iron", "maxRank": 3, "effects": { "damage": 2 } },
+    { "id": "toughSkin", "icon": "shield_wood", "maxRank": 3, "effects": { "armor": 2 } },
+    { "id": "swift", "icon": "boots_leather", "maxRank": 2, "effects": { "speedPct": 8 } },
+    { "id": "endurance", "icon": "bread", "maxRank": 2, "effects": { "maxStamina": 25 } },
+    { "id": "secondWind", "icon": "herb", "maxRank": 2, "effects": { "staminaRegenPct": 25 } },
+    { "id": "fury", "icon": "dagger_rusty", "maxRank": 2, "effects": { "attackSpeedPct": 10 } },
+    { "id": "greed", "icon": "key_iron", "maxRank": 2, "effects": { "goldPct": 25 } },
+    { "id": "herbalist", "icon": "potion_small", "maxRank": 2, "effects": { "healPct": 40 } },
+    { "id": "leech", "icon": "bone", "maxRank": 2, "effects": { "healOnKill": 4 } },
+    { "id": "scholar", "icon": "arrows", "maxRank": 2, "effects": { "xpPct": 15 } }
+  ]
+}

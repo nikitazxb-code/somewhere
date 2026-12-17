@@ -1,11 +1,12 @@
 import itemsJson from '../../data/items.json';
 import lootJson from '../../data/loot.json';
 import mobsJson from '../../data/mobs.json';
+import perksJson from '../../data/perks.json';
 import type { GameData, ItemDef, MobDef } from './types';
 import { parseGameData } from './validate';
 
 /** Игровые данные, проверенные при загрузке модуля. */
-export const GAME_DATA: GameData = parseGameData(itemsJson, mobsJson, lootJson);
+export const GAME_DATA: GameData = parseGameData(itemsJson, mobsJson, lootJson, perksJson);
 
 export function itemDef(id: string): ItemDef {
   const it = GAME_DATA.items.get(id);

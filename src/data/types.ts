@@ -150,4 +150,29 @@ export interface GameData {
   items: Map<string, ItemDef>;
   mobs: Map<string, MobDef>;
   loot: Map<string, LootTable>;
+  perks: Map<string, PerkDef>;
+}
+
+export const PERK_STATS = [
+  'maxHp',
+  'damage',
+  'armor',
+  'speedPct',
+  'maxStamina',
+  'staminaRegenPct',
+  'attackSpeedPct',
+  'goldPct',
+  'healPct',
+  'healOnKill',
+  'xpPct',
+] as const;
+export type PerkStat = (typeof PERK_STATS)[number];
+
+/** Перк: прибавка к статам за каждый ранг. Название и описание в i18n: perk.<id>.name/desc. */
+export interface PerkDef {
+  id: string;
+  /** Иконка: id предмета, чья картинка используется. */
+  icon: string;
+  maxRank: number;
+  effects: Partial<Record<PerkStat, number>>;
 }

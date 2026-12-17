@@ -1,7 +1,7 @@
 import { PixelCanvas } from './PixelCanvas';
 
-export type IconName = 'attack' | 'action' | 'dodge';
-export const ICON_NAMES: readonly IconName[] = ['attack', 'action', 'dodge'];
+export type IconName = 'attack' | 'action' | 'dodge' | 'bag' | 'star' | 'close';
+export const ICON_NAMES: readonly IconName[] = ['attack', 'action', 'dodge', 'bag', 'star', 'close'];
 
 /** Иконки кнопок 16×16, без текста. */
 export function drawIcon(name: IconName): PixelCanvas {
@@ -37,6 +37,35 @@ export function drawIcon(name: IconName): PixelCanvas {
           p.set(ox + i + 1, 4 + i, 'white');
           p.set(ox + i + 1, 11 - i, 'white');
         }
+      }
+      break;
+    case 'bag':
+      // Заплечный мешок с завязкой
+      p.ellipse(8, 10, 5, 4, 'leather');
+      p.rect(4, 10, 9, 3, 'leather');
+      p.rect(4, 12, 9, 1, 'leatherDark');
+      p.rect(6, 4, 5, 3, 'leather');
+      p.rect(6, 6, 5, 1, 'leatherDark');
+      p.rect(7, 3, 3, 1, 'leatherDark');
+      p.rect(5, 9, 2, 2, 'uiAccent');
+      break;
+    case 'star':
+      // Звезда нового уровня
+      p.rect(7, 1, 2, 4, 'gold');
+      p.rect(2, 5, 12, 2, 'gold');
+      p.rect(4, 7, 8, 2, 'gold');
+      p.rect(5, 9, 6, 2, 'gold');
+      p.rect(4, 11, 3, 2, 'gold');
+      p.rect(9, 11, 3, 2, 'gold');
+      p.rect(3, 13, 2, 1, 'gold');
+      p.rect(11, 13, 2, 1, 'gold');
+      p.rect(7, 5, 2, 4, 'fireLight');
+      break;
+    case 'close':
+      // Крестик
+      for (let i = 0; i < 9; i++) {
+        p.rect(3 + i, 3 + i, 2, 2, 'white');
+        p.rect(11 - i, 3 + i, 2, 2, 'white');
       }
       break;
   }

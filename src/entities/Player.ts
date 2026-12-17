@@ -18,6 +18,8 @@ export class Player extends Phaser.GameObjects.Sprite {
   static readonly BOX_H = 5;
   /** Множитель скорости (отладка). */
   speedMul = 1;
+  /** Множитель скорости ходьбы от перков. */
+  moveMul = 1;
   facing: Facing = 'down';
   private shadow: Phaser.GameObjects.Image;
   private slash: Phaser.GameObjects.Sprite;
@@ -94,7 +96,8 @@ export class Player extends Phaser.GameObjects.Sprite {
     }
     // Скорость анимации пропорциональна скорости стика
     this.anims.timeScale = moving ? Math.max(0.5, Math.hypot(move.x, move.y)) : 1;
-    return { x: move.x * SPEED * this.speedMul, y: move.y * SPEED * this.speedMul };
+    const sp = SPEED * this.speedMul * this.moveMul;
+    return { x: move.x * sp, y: move.y * sp };
   }
 
   /** После перемещения: тень, эффекты и сортировка по глубине. */

@@ -8,6 +8,7 @@ import {
   MOB_AI,
   MOB_SHAPES,
   MOB_WEAPONS,
+  PERK_STATS,
   PROJECTILE_KINDS,
   RARITIES,
   WEAPON_TYPES,
@@ -17,6 +18,7 @@ import {
   type ItemDef,
   type LootTable,
   type MobDef,
+  type PerkDef,
   type WeaponStats,
 } from './types';
 
@@ -242,8 +244,41 @@ export function parseLoot(raw: unknown): Map<string, LootTable> {
 }
 
 /** Полная проверка с перекрёстными ссылками (лут → предметы, мобы → лут). */
-export function parseGameData(items: unknown, mobs: unknown, loot: unknown): GameData {
-  const data: GameData = { items: parseItems(items), mobs: parseMobs(mobs), loot: parseLoot(loot) };
+export function parsePerks(raw: unknown): Map<string, PerkDef> {
+  const root = obj(raw, 'perks');
+  version(root, 'perks');
+  const out = new Map<string, PerkDef>();
+  arr(root.perks, 'perks.perks').forEach((v, i) => {
+    const o = obj(v, `perks[${i}]`);
+    const id = str(o.id, `perks[${i}].id`);
+    const p = `perks.${id}`;
+    if (out.has(id)) fail(p, 'повтор id');
+    const eff = obj(o.effects, `${p}.effects`);
+    const effects: PerkDef['effects'] = {};
+    for (const [k, val] of Object.entries(eff)) {
+      const stat = oneOf(k, PERK_STATS, `${p}.effects.${k}`);
+      effects[stat] = num(val, `${p}.effects.${k}`, 0.01);
+    }
+    if (Object.keys(effects).length === 0) fail(`${p}.effects`, 'нужен хотя бы один эффект');
+    out.set(id, {
+      id,
+      icon: str(o.icon, `${p}.icon`),
+      maxRank: int(o.maxRank, `${p}.maxRank`, 1, 10),
+      effects,
+    });
+  });
+  return out;
+}
+
+export function parseGameData(items: unknown, mobs: unknown, loot: unknown, perks: unknown): GameData {
+  const data: GameData = {
+    items: parseItems(items),
+    mobs: parseMobs(mobs),
+    loot: parseLoot(loot),
+    perks: parsePerks(perks),
+  };
+  for (const pk of data.perks.values())
+    if (!data.items.has(pk.icon)) fail(`perks.${pk.id}.icon`, `нет предмета ${pk.icon}`);
   for (const [id, t] of data.loot)
     t.drops.forEach((d, i) => {
       if (!data.items.has(d.item)) fail(`loot.${id}.drops[${i}].item`, `нет предмета ${d.item}`);

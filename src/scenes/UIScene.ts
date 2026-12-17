@@ -7,6 +7,9 @@ import { t } from '../systems/I18n';
 import { DeathPanel } from '../ui/DeathPanel';
 import { UI_FONT } from '../ui/font';
 import { Hud } from '../ui/Hud';
+import { InventoryPanel } from '../ui/InventoryPanel';
+import { PerkPanel } from '../ui/PerkPanel';
+import { TopBar, type TopBarAction } from '../ui/TopBar';
 import { readSafeArea, type Insets } from '../ui/safeArea';
 import { Minimap } from '../ui/Minimap';
 import { TouchControls } from '../ui/TouchControls';
@@ -29,6 +32,11 @@ export class UIScene extends Phaser.Scene {
   private feed: { text: string; until: number }[] = [];
   private hud!: Hud;
   private death!: DeathPanel;
+  private topBar!: TopBar;
+  private inventory!: InventoryPanel;
+  private perks!: PerkPanel;
+  /** Указатель, который нажал кнопку верхнего ряда. */
+  private topBarPointer: number | null = null;
   private game2!: GameScene;
   private debugAcc = 0;
   private unit = 1;
@@ -48,6 +56,19 @@ export class UIScene extends Phaser.Scene {
     this.controls = new TouchControls(this, hub);
     this.hud = new Hud(this, game.hero);
     this.death = new DeathPanel(this);
+    this.topBar = new TopBar(this, game.hero);
+    this.inventory = new InventoryPanel(this, game.hero, {
+      use: (id) => game.useItem(id),
+      notify: (key, params) => game.notify(key, params),
+      close: () => this.closeModal(),
+    });
+    this.perks = new PerkPanel(this, game.hero, {
+      chosen: (id) => this.onPerkChosen(id),
+      close: () => this.closeModal(),
+    });
+    const offLevel = game.hero.leveledUp.on(() => {
+      game.notify(this.ctx.input.scheme === 'touch' ? 'toast.perkHintTouch' : 'toast.perkHint');
+    });
     this.hint = this.makeText(14).setOrigin(0.5, 0).setAlpha(0.95);
     this.toast = this.makeText(15).setOrigin(0.5, 0.5).setVisible(false);
     if (DEBUG) this.debugText = this.makeText(12).setOrigin(0, 0).setColor(css('uiAccent'));
@@ -68,26 +89,27 @@ export class UIScene extends Phaser.Scene {
     const onToast = (text: string) => this.pushFeed(text);
     game.events.on('toast', onToast);
     const onDied = () => {
+      this.closeModal();
       this.controls.setVisible(false);
+      this.topBar.setVisible(false);
       this.death.setVisible(true);
     };
     const onRespawned = () => {
       this.death.setVisible(false);
+      this.topBar.setVisible(true);
       this.controls.setVisible(this.ctx.input.scheme === 'touch');
     };
     game.events.on('player-died', onDied);
     game.events.on('player-respawned', onRespawned);
     // Клавиатура на экране смерти: Enter, Пробел или E — очнуться у костра
-    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (this.death.visible && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE'))
-        this.choose('campfire');
-    });
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
 
     this.layout();
     this.onScheme(hub.scheme);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.layout, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsub();
+      offLevel();
       game.events.off('toast', onToast);
       game.events.off('player-died', onDied);
       game.events.off('player-respawned', onRespawned);
@@ -145,17 +167,17 @@ export class UIScene extends Phaser.Scene {
       this.hint.setPosition(Math.round(w / 2), Math.round(mm.y + mm.size + 12 * u));
     }
     this.toast.setPosition(Math.round(w / 2), Math.round(h * 0.3));
-    this.debugText?.setPosition(
-      Math.round(this.safe.left + 8 * this.unit),
-      Math.round(this.hud.bottom + 8 * this.unit),
-    );
     this.controls.layout(w, h, this.unit, this.safe);
     this.hud.layout(this.unit, this.safe);
+    this.topBar.layout(Math.round(this.safe.left + 12 * u), Math.round(this.hud.bottom + 6 * u), u);
+    this.debugText?.setPosition(Math.round(this.safe.left + 8 * u), Math.round(this.topBar.bottom + 8 * u));
     this.death.layout(w, h, this.unit);
+    this.inventory.layout(w, h, u, this.safe);
+    this.perks.layout(w, h, u, this.safe);
   }
 
   private onScheme(s: InputScheme): void {
-    this.controls.setVisible(s === 'touch' && !this.death.visible);
+    this.controls.setVisible(s === 'touch' && !this.death.visible && !this.modalOpen);
     this.hint
       .setText(t(`hint.${s}`))
       .setAlpha(0.95)
@@ -198,6 +220,17 @@ export class UIScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     const hub = this.ctx.input;
+    const modal = this.modal;
+    if (modal) {
+      hub.setScheme(p.wasTouch ? 'touch' : 'mouse');
+      modal.down(p.x, p.y);
+      return;
+    }
+    if (!this.death.visible && this.topBarPointer === null && this.topBar.down(p.x, p.y)) {
+      this.topBarPointer = p.id;
+      if (p.wasTouch) hub.setScheme('touch');
+      return;
+    }
     if (this.death.visible) {
       hub.setScheme(p.wasTouch ? 'touch' : 'mouse');
       this.death.down(p.x, p.y);
@@ -230,6 +263,18 @@ export class UIScene extends Phaser.Scene {
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
+    const modal = this.modal;
+    if (modal) {
+      modal.up(p.x, p.y);
+      this.ctx.input.mouseHeld = false;
+      return;
+    }
+    if (this.topBarPointer === p.id) {
+      this.topBarPointer = null;
+      const a = this.topBar.up(p.x, p.y);
+      if (a) this.onTopBar(a);
+      return;
+    }
     if (this.death.visible) {
       const c = this.death.up(p.x, p.y);
       if (c) this.choose(c);
@@ -243,9 +288,83 @@ export class UIScene extends Phaser.Scene {
     if (!p.leftButtonDown()) this.ctx.input.mouseHeld = false;
   }
 
+  /** Открытое модальное окно (оно забирает весь ввод). */
+  private get modal(): InventoryPanel | PerkPanel | null {
+    if (this.perks.visible) return this.perks;
+    if (this.inventory.visible) return this.inventory;
+    return null;
+  }
+
+  private get modalOpen(): boolean {
+    return this.modal !== null;
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (this.death.visible) {
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') this.choose('campfire');
+      return;
+    }
+    // Esc закрывает окно; preventDefault не вызываем
+    if (e.code === 'Escape') {
+      this.closeModal();
+      return;
+    }
+    if (this.perks.visible) {
+      const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+      if (n >= 0) this.perks.pick(n);
+      return;
+    }
+    if (e.code === 'KeyI') {
+      if (this.inventory.visible) this.closeModal();
+      else this.openModal('inventory');
+    } else if (e.code === 'KeyP' && !this.inventory.visible) this.openModal('perk');
+  }
+
+  private onTopBar(a: TopBarAction): void {
+    if (a === 'quick') this.game2.quickHeal();
+    else this.openModal(a);
+  }
+
+  /** Открыть окно: мир на паузе, ввод сброшен. */
+  private openModal(which: 'inventory' | 'perk'): void {
+    if (this.death.visible || this.game2.isPlayerDead) return;
+    if (which === 'perk') {
+      const offer = this.game2.perkOffer();
+      if (offer.length === 0) return;
+      this.inventory.setVisible(false);
+      this.perks.open(offer);
+    } else {
+      this.perks.setVisible(false);
+      this.inventory.open();
+    }
+    this.controls.setVisible(false);
+    this.ctx.input.reset();
+    if (!this.scene.isPaused('Game')) this.scene.pause('Game');
+  }
+
+  private closeModal(): void {
+    if (!this.modalOpen) return;
+    this.inventory.setVisible(false);
+    this.perks.setVisible(false);
+    this.ctx.input.reset();
+    if (this.scene.isPaused('Game')) this.scene.resume('Game');
+    this.controls.setVisible(this.ctx.input.scheme === 'touch' && !this.death.visible);
+  }
+
+  private onPerkChosen(id: string): void {
+    const game = this.game2;
+    if (!game.hero.choosePerk(id)) return;
+    game.notify('toast.perk', { name: `perk.${id}.name` });
+    // Ещё есть невыбранные перки (несколько уровней сразу): следующее предложение
+    const next = game.perkOffer();
+    if (next.length > 0) this.perks.open(next);
+    else this.closeModal();
+  }
+
   override update(_time: number, delta: number): void {
     this.controls.update();
     this.hud.update();
+    this.topBar.update(delta / 1000);
     if (this.feed.length) this.renderFeed();
     if (this.debugText) {
       this.debugAcc += delta;
