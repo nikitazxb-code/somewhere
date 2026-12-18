@@ -282,6 +282,14 @@ export class HeroState {
   }
 
   /** Снять все усиления (смерть). */
+  /** Усиление не от предмета (например, за рекламу); повтор того же стата обновляет время. */
+  addBuff(source: string, stat: BuffStat, amount: number, duration: number): void {
+    const same = this.buffs.findIndex((x) => x.stat === stat);
+    if (same >= 0) this.buffs.splice(same, 1);
+    this.buffs.push({ item: source, stat, amount, left: duration });
+    this.changed.emit();
+  }
+
   clearBuffs(): void {
     this.buffs.length = 0;
     this.changed.emit();

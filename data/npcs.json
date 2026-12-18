@@ -221,6 +221,25 @@
         "robe_mage",
         "staff_frost"
       ]
+    },
+    {
+      "id": "adman",
+      "role": "adman",
+      "dialogue": "adman",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "flowerRed",
+          "clothShade": "potionRed",
+          "accent": "gold",
+          "eye": "eye"
+        }
+      },
+      "stock": []
     }
   ]
 }

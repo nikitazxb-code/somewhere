@@ -196,6 +196,16 @@ describe('состояние героя', () => {
     expect(h.hp).toBe(h.maxHp);
   });
 
+  it('усиление за рекламу прибавляет урон и заканчивается по времени', () => {
+    const h = new HeroState();
+    const base = h.damageBonus();
+    h.addBuff('ad_blessing', 'damage', 6, 10);
+    h.addBuff('ad_blessing', 'damage', 6, 10);
+    expect(h.damageBonus()).toBe(base + 6);
+    expect(h.tickBuffs(11)).toEqual(['ad_blessing']);
+    expect(h.damageBonus()).toBe(base);
+  });
+
   it('экипировка меняет оружие и броню, старое возвращается в сумку', () => {
     const h = new HeroState();
     h.addItem('sword_iron');

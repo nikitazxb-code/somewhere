@@ -17,7 +17,7 @@ import {
 import { goldAfterDeath } from '../systems/combat';
 import { CombatSystem } from '../systems/CombatSystem';
 import { getContext, type GameContext } from '../systems/context';
-import { AdPacer } from '../systems/Ads';
+import { AD_BLESSING, AD_GOLD_COOLDOWN, AdPacer, adGoldReward } from '../systems/Ads';
 import { DEBUG } from '../systems/debug';
 import { snapToScreenPixel, worldZoom } from '../systems/display';
 import { Drops } from '../systems/Drops';
@@ -134,6 +134,8 @@ export class GameScene extends Phaser.Scene {
   private sites!: SiteManager;
   private dungeons!: Dungeons;
   private ads!: AdPacer;
+  /** Когда рекламщик платил в последний раз, с. */
+  private adGoldAt = -Infinity;
   /** Туман поверхности (пока герой в подземелье). */
   private surfaceExplored!: Explored;
   world!: WorldInfo;
@@ -649,9 +651,9 @@ export class GameScene extends Phaser.Scene {
       reach: CAMPFIRE_REACH,
       hint: 'hint.campfire',
       act: () => {
-        this.hero.restore();
-        this.respawnPoint = { x: this.campfire.x, y: this.campfire.y + TILE * 1.5 };
-        this.notify('toast.rested');
+        this.walkTarget = null;
+        this.engage = null;
+        this.events.emit('talk', { npcId: 'campfire', dialogueId: 'campfire', site: null, village: '' });
       },
     };
     const mentor: Interactable = {
@@ -907,6 +909,52 @@ export class GameScene extends Phaser.Scene {
     if (inn) this.respawnPoint = inn;
     this.notify('toast.innRest');
     this.ctx.saves.request();
+    this.maybeInterstitial();
+  }
+
+  /** Отдых у костра: здоровье, точка возрождения; рекламная пауза — если давно не было. */
+  campfireRest(withAd = false): void {
+    this.hero.restore();
+    this.respawnPoint = { x: this.campfire.x, y: this.campfire.y + TILE * 1.5 };
+    this.notify('toast.rested');
+    this.ctx.saves.request();
+    if (!withAd) this.maybeInterstitial();
+  }
+
+  /** Отдых с рекламой: после просмотра — благословение костра. */
+  async adBlessing(): Promise<void> {
+    const ok = await this.ctx.platform.showRewarded();
+    this.campfireRest(true);
+    if (!ok) {
+      this.notify('toast.adNone');
+      return;
+    }
+    const b = AD_BLESSING;
+    this.hero.addBuff(b.id, 'damage', b.damage, b.duration);
+    this.hero.addBuff(b.id, 'armor', b.armor, b.duration);
+    this.ctx.audio.play('heal');
+    this.notify('toast.adBlessing');
+  }
+
+  /** Рекламщик: золото за просмотр, не чаще раза в AD_GOLD_COOLDOWN секунд. */
+  async adGold(): Promise<void> {
+    const now = this.time.now / 1000;
+    const wait = Math.ceil(this.adGoldAt + AD_GOLD_COOLDOWN - now);
+    if (wait > 0) {
+      this.notify('toast.adLater', { n: wait });
+      return;
+    }
+    const ok = await this.ctx.platform.showRewarded();
+    if (!ok) {
+      this.notify('toast.adNone');
+      return;
+    }
+    this.adGoldAt = this.time.now / 1000;
+    const n = adGoldReward(this.hero.level);
+    this.hero.addGold(n);
+    this.ctx.audio.play('coin');
+    this.notify('toast.adGold', { n });
+    this.ctx.saves.request();
   }
 
   /** Сменить тайловый мир: вид, мобы, бой, туман. */
@@ -988,15 +1036,15 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Возрождение: у костра (с потерей части золота) или на месте (после рекламы).
-   * Прогресс не теряется.
+   * keepGold — у костра без потери золота (после рекламы). Прогресс не теряется.
    */
-  respawn(here: boolean): void {
+  respawn(here: boolean, keepGold = false): void {
     if (!this.player.dead) return;
     if (here) {
       this.player.revive(this.player.x, this.player.y);
       this.player.grantInvuln(2.5);
     } else {
-      const lost = this.hero.gold - goldAfterDeath(this.hero.gold);
+      const lost = keepGold ? 0 : this.hero.gold - goldAfterDeath(this.hero.gold);
       if (lost > 0) {
         this.hero.addGold(-lost);
         this.notify('toast.goldLost', { n: lost });
@@ -1012,7 +1060,7 @@ export class GameScene extends Phaser.Scene {
     this.updateCamera();
     this.events.emit('player-respawned');
     this.ctx.saves.request();
-    if (!here) this.maybeInterstitial();
+    if (!here && !keepGold) this.maybeInterstitial();
   }
 
   /** После обновления: визуал героя, камера, догрузка чанков. */

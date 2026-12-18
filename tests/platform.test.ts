@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AD_INTERVAL, AD_START_DELAY, AdPacer } from '../src/systems/Ads';
+import { AD_BLESSING, AD_INTERVAL, AD_START_DELAY, AdPacer, adGoldReward } from '../src/systems/Ads';
 import { BridgePlatform, type BridgeLike } from '../src/platform/BridgePlatform';
 import { platformTarget, startPlatform } from '../src/platform/createPlatform';
 import { LocalPlatform } from '../src/platform/LocalPlatform';
@@ -279,5 +279,19 @@ describe('межстраничная реклама', () => {
     ads.shown(AD_START_DELAY);
     expect(ads.canShow(AD_START_DELAY + AD_INTERVAL - 1, false)).toBe(false);
     expect(ads.canShow(AD_START_DELAY + AD_INTERVAL, false)).toBe(true);
+  });
+});
+
+describe('награды за рекламу', () => {
+  it('золото рекламщика растёт с уровнем', () => {
+    expect(adGoldReward(1)).toBe(35);
+    expect(adGoldReward(10)).toBeGreaterThan(adGoldReward(5));
+    expect(adGoldReward(0)).toBe(adGoldReward(1));
+  });
+
+  it('благословение костра заметное и временное', () => {
+    expect(AD_BLESSING.damage).toBeGreaterThan(0);
+    expect(AD_BLESSING.armor).toBeGreaterThan(0);
+    expect(AD_BLESSING.duration).toBeGreaterThan(60);
   });
 });

@@ -151,8 +151,9 @@ export class SiteManager {
     for (const n of layout.npcs) {
       const def = this.npcFor(n.role, n.n, site, n.id);
       if (!def) continue;
-      const roam = n.role === 'villager' ? VILLAGER_ROAM * TILE : n.role === 'elder' ? 2 * TILE : 0;
-      const home = n.role === 'villager' ? { x: (site.x + 0.5) * TILE, y: (site.y + 0.5) * TILE } : undefined;
+      const walker = n.role === 'villager' || n.role === 'adman';
+      const roam = walker ? VILLAGER_ROAM * TILE : n.role === 'elder' ? 2 * TILE : 0;
+      const home = walker ? { x: (site.x + 0.5) * TILE, y: (site.y + 0.5) * TILE } : undefined;
       a.npcs.push(new Npc(this.scene, def, (n.x + 0.5) * TILE, (n.y + 0.9) * TILE, roam, home));
     }
     for (const f of layout.fires) {

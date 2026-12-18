@@ -23,3 +23,16 @@ export class AdPacer {
     this.last = now;
   }
 }
+
+// Награды за рекламу по желанию игрока (rewarded). Без них игра проходится так же.
+
+/** Рекламщик платит не чаще раза в столько секунд. */
+export const AD_GOLD_COOLDOWN = 90;
+
+/** Золото от рекламщика: растёт с уровнем, чтобы оставаться заметным. */
+export function adGoldReward(level: number): number {
+  return 20 + 15 * Math.max(1, Math.floor(level));
+}
+
+/** Благословение костра за рекламу: урон и броня на время. */
+export const AD_BLESSING = { id: 'ad_blessing', damage: 6, armor: 4, duration: 180 } as const;

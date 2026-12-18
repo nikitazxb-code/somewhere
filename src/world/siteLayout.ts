@@ -81,7 +81,7 @@ export interface StampCell {
   o?: number;
 }
 
-export type NpcRole = 'elder' | 'trader' | 'innkeeper' | 'villager';
+export type NpcRole = 'elder' | 'trader' | 'innkeeper' | 'villager' | 'adman';
 
 export interface Point {
   x: number;
@@ -334,6 +334,8 @@ function village(site: Site, rng: Rng): SiteLayout {
       n: i,
     });
   }
+  // Рекламщик бродит по площади и платит за просмотр рекламы
+  s.out.npcs.push({ ...s.at(0, 5), role: 'adman', n: 0 });
   return s.out;
 }
 

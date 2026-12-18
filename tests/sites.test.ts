@@ -56,12 +56,12 @@ describe('площадки и дороги', () => {
     expect(nearest).toBeLessThan(200);
   });
 
-  it('у деревни есть торговец, трактирщик и староста', () => {
+  it('у деревни есть торговец, трактирщик, староста и рекламщик', () => {
     const g = new WorldGen(42);
     const v = g.sites.firstVillage;
     if (!v) throw new Error('нет деревни');
     const roles = new Set(g.sites.layout(v).npcs.map((n) => n.role));
-    expect([...roles].sort()).toEqual(['elder', 'innkeeper', 'trader', 'villager']);
+    expect([...roles].sort()).toEqual(['adman', 'elder', 'innkeeper', 'trader', 'villager']);
     expect(g.sites.layout(v).inn).not.toBeNull();
   });
 

@@ -4,15 +4,16 @@ import { t } from '../systems/I18n';
 import { Button } from './Button';
 import { UI_FONT } from './font';
 
-export type RespawnChoice = 'campfire' | 'here';
+export type RespawnChoice = 'campfire' | 'here' | 'keep';
 
-/** Экран смерти: заголовок и две крупные кнопки (костёр и возрождение за рекламу). */
+/** Экран смерти: заголовок и крупные кнопки (костёр, на месте за рекламу, костёр без потери золота за рекламу). */
 export class DeathPanel {
   private shade: Phaser.GameObjects.Rectangle;
   private title: Phaser.GameObjects.Text;
   private subtitle: Phaser.GameObjects.Text;
   private campfire: Button;
   private here: Button;
+  private keep: Button;
   private pressedBtn: Button | null = null;
   visible = false;
 
@@ -26,6 +27,7 @@ export class DeathPanel {
       .setDepth(41);
     this.campfire = new Button(scene, t('death.respawn'), true);
     this.here = new Button(scene, t('death.respawnHere'));
+    this.keep = new Button(scene, t('death.respawnKeep'));
     this.setVisible(false);
   }
 
@@ -41,9 +43,12 @@ export class DeathPanel {
       .setPosition(Math.round(w / 2), Math.round(h * 0.3 + 36 * u));
     this.subtitle.setWordWrapWidth(Math.min(w - 32 * u, 480 * u), true);
     const bw = Math.min(w - 40 * u, 300 * u);
-    const by = Math.max(h * 0.3 + 90 * u, h * 0.55);
+    // Три кнопки должны влезть и на низком экране
+    const step = 58 * u;
+    const by = Math.min(Math.max(h * 0.3 + 90 * u, h * 0.5), h - 34 * u - step * 2);
     this.campfire.layout(w / 2, by, bw, u);
-    this.here.layout(w / 2, by + 64 * u, bw, u);
+    this.here.layout(w / 2, by + step, bw, u);
+    this.keep.layout(w / 2, by + step * 2, bw, u);
   }
 
   setVisible(v: boolean): void {
@@ -53,6 +58,7 @@ export class DeathPanel {
     this.subtitle.setVisible(v);
     this.campfire.setVisible(v);
     this.here.setVisible(v);
+    this.keep.setVisible(v);
     if (v) this.setBusy(false);
   }
 
@@ -60,16 +66,13 @@ export class DeathPanel {
   setBusy(busy: boolean): void {
     this.campfire.setEnabled(!busy);
     this.here.setEnabled(!busy);
+    this.keep.setEnabled(!busy);
   }
 
   /** Нажатие: подсветить кнопку под пальцем. Сработает при отпускании. */
   down(x: number, y: number): boolean {
     if (!this.visible) return false;
-    this.pressedBtn = this.campfire.contains(x, y)
-      ? this.campfire
-      : this.here.contains(x, y)
-        ? this.here
-        : null;
+    this.pressedBtn = [this.campfire, this.here, this.keep].find((b) => b.contains(x, y)) ?? null;
     this.pressedBtn?.setPressed(true);
     return true;
   }
@@ -81,6 +84,6 @@ export class DeathPanel {
     if (!b) return null;
     b.setPressed(false);
     if (!b.contains(x, y)) return null;
-    return b === this.campfire ? 'campfire' : 'here';
+    return b === this.campfire ? 'campfire' : b === this.here ? 'here' : 'keep';
   }
 }

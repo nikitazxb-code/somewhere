@@ -20,7 +20,7 @@ import type { InputScheme } from '../input/InputHub';
 import { getContext, type GameContext } from '../systems/context';
 import { DEBUG } from '../systems/debug';
 import { t } from '../systems/I18n';
-import { DeathPanel } from '../ui/DeathPanel';
+import { DeathPanel, type RespawnChoice } from '../ui/DeathPanel';
 import { UI_FONT } from '../ui/font';
 import { Hud } from '../ui/Hud';
 import { InventoryPanel } from '../ui/InventoryPanel';
@@ -366,16 +366,16 @@ export class UIScene extends Phaser.Scene {
     this.toast.setVisible(this.feed.length > 0);
   }
 
-  private choose(choice: 'campfire' | 'here'): void {
+  private choose(choice: RespawnChoice): void {
     if (!this.death.visible) return;
     if (choice === 'campfire') {
       this.game2.respawn(false);
       return;
     }
-    // Возрождение на месте: только после досмотренной рекламы
+    // На месте или без потери золота: только после досмотренной рекламы
     this.death.setBusy(true);
     void this.ctx.platform.showRewarded().then((ok) => {
-      if (ok) this.game2.respawn(true);
+      if (ok) this.game2.respawn(choice === 'here', choice === 'keep');
       else this.death.setBusy(false);
     });
   }
@@ -640,7 +640,11 @@ export class UIScene extends Phaser.Scene {
       }
     }
     if (step.action === 'rest' && req.site) this.game2.innRest(req.site);
+    // Сначала закрыть разговор: реклама сама ставит игру на паузу
     this.closeModal();
+    if (step.action === 'campfire') this.game2.campfireRest();
+    if (step.action === 'adBlessing') void this.game2.adBlessing();
+    if (step.action === 'adGold') void this.game2.adGold();
   }
 
   private closeModal(): void {

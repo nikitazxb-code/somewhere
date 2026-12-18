@@ -304,6 +304,63 @@
           ]
         }
       }
+    },
+    "adman": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.ad.hello1", "dlg.ad.hello2", "dlg.ad.hello3"],
+          "options": [
+            {
+              "text": "dlg.opt.adGold",
+              "action": "adGold"
+            },
+            {
+              "text": "dlg.opt.adWhat",
+              "next": "what"
+            },
+            {
+              "text": "dlg.opt.no",
+              "action": "close"
+            }
+          ]
+        },
+        "what": {
+          "text": ["dlg.ad.what1", "dlg.ad.what2"],
+          "options": [
+            {
+              "text": "dlg.opt.adGold",
+              "action": "adGold"
+            },
+            {
+              "text": "dlg.opt.no",
+              "action": "close"
+            }
+          ]
+        }
+      }
+    },
+    "campfire": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.fire.hello1", "dlg.fire.hello2"],
+          "options": [
+            {
+              "text": "dlg.opt.fireRest",
+              "action": "campfire"
+            },
+            {
+              "text": "dlg.opt.fireAd",
+              "action": "adBlessing"
+            },
+            {
+              "text": "dlg.opt.leave",
+              "action": "close"
+            }
+          ]
+        }
+      }
     }
   }
 }

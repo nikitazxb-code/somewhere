@@ -1,4 +1,9 @@
 import { BasePlatform } from './BasePlatform';
+import { playFakeAd } from './fakeAd';
+
+/** Длительность заглушки рекламы, с. */
+const FAKE_REWARDED = 5;
+const FAKE_INTERSTITIAL = 3;
 
 const DB_NAME = 'eldoria';
 const STORE = 'save';
@@ -82,14 +87,14 @@ export class LocalPlatform extends BasePlatform {
 
   async showRewarded(): Promise<boolean> {
     this.setPaused('ad', true);
-    await new Promise((r) => setTimeout(r, 300));
+    await playFakeAd(FAKE_REWARDED);
     this.setPaused('ad', false);
     return true;
   }
 
   async showInterstitial(): Promise<void> {
     this.setPaused('ad', true);
-    await new Promise((r) => setTimeout(r, 300));
+    await playFakeAd(FAKE_INTERSTITIAL);
     this.setPaused('ad', false);
   }
 
