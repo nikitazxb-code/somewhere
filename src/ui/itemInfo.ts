@@ -1,6 +1,7 @@
 // Описание предмета и порядок в сумке: чистые функции без Phaser.
 import type { PaletteKey } from '../art/palette';
 import { ITEM_KINDS, RARITIES, type ArmorSlot, type ItemDef, type Rarity } from '../data/types';
+import type { BagFilter } from './inventoryLayout';
 import type { HeroState } from '../systems/HeroState';
 import { t } from '../systems/I18n';
 
@@ -92,6 +93,12 @@ export function itemLines(
   }
   if (!equipped) lines.push({ text: t('info.count', { n: hero.count(def.id) }), tone: 'dim' });
   return lines;
+}
+
+/** Вкладка сумки, в которую попадает предмет. */
+export function itemFilter(def: ItemDef): BagFilter {
+  if (def.kind === 'weapon' || def.kind === 'armor' || def.kind === 'consumable') return def.kind;
+  return 'other';
 }
 
 /** Что можно сделать с предметом из сумки. */

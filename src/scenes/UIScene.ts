@@ -10,6 +10,7 @@ import { SkyOverlay } from '../ui/SkyOverlay';
 import { MenuPanel, type MenuRow } from '../ui/MenuPanel';
 import { SettingsScreen } from '../ui/settingsMenu';
 import { matches } from '../input/keyBindings';
+import { keyText } from '../systems/settings';
 import { TILE } from '../art/tiles';
 import type { TalkRequest } from './GameScene';
 import type { CustomTalk } from '../systems/QuestDirector';
@@ -286,7 +287,7 @@ export class UIScene extends Phaser.Scene {
     this.toast.setPosition(Math.round(w / 2), Math.round(h * 0.3));
     this.controls.layout(w, h, this.unit, this.safe);
     this.hud.layout(this.unit, this.safe);
-    this.topBar.layout(Math.round(this.safe.left + 12 * u), Math.round(this.hud.bottom + 6 * u), u);
+    this.topBar.layout(Math.round(this.safe.left + 10 * u), Math.round(this.hud.bottom + 8 * u), u);
     this.debugText?.setPosition(Math.round(this.safe.left + 8 * u), Math.round(this.topBar.bottom + 8 * u));
     this.death.layout(w, h, this.unit);
     this.inventory.layout(w, h, u, this.safe);
@@ -302,7 +303,7 @@ export class UIScene extends Phaser.Scene {
       Math.min(360 * u, mm.x - this.safe.left - 24 * u),
     );
     // Полоса босса сверху между HUD и мини-картой, а если тесно — под ними
-    const hudRight = this.safe.left + (12 + 128 + 16) * u;
+    const hudRight = this.hud.right + 16 * u;
     const gap = mm.x - 16 * u - hudRight;
     if (gap >= 200 * u) {
       const bw = Math.min(420 * u, gap);
@@ -316,7 +317,24 @@ export class UIScene extends Phaser.Scene {
     this.perks.layout(w, h, u, this.safe);
   }
 
+  /** Подписи клавиш на кнопках верхнего ряда — только при клавиатуре и мыши. */
+  private updateKeyHints(s: InputScheme): void {
+    const b = this.ctx.input.bindings;
+    this.topBar.setKeyHints(
+      s === 'touch'
+        ? {}
+        : {
+            inventory: keyText(b.inventory),
+            journal: keyText(b.journal),
+            quick: keyText(b.quick),
+            perk: keyText(b.perks),
+            pause: keyText('Escape'),
+          },
+    );
+  }
+
   private onScheme(s: InputScheme): void {
+    this.updateKeyHints(s);
     this.controls.setVisible(s === 'touch' && !this.death.visible && !this.modalOpen);
     this.hint
       .setText(t(`hint.${s}`))
@@ -410,6 +428,10 @@ export class UIScene extends Phaser.Scene {
       if (p.isDown) this.pause.move(p.x, p.y);
       return;
     }
+    if (this.inventory.visible && this.modal === this.inventory) {
+      if (!p.wasTouch) this.inventory.move(p.x, p.y);
+      return;
+    }
     if (p.wasTouch) {
       this.controls.handleMove(p);
       return;
@@ -501,6 +523,11 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     if (this.journal.visible) return;
+    if (this.inventory.visible && this.modal === this.inventory && this.inventory.key(e)) {
+      // Стрелки и пробел не должны прокручивать страницу
+      if (e.code !== 'Escape') e.preventDefault();
+      return;
+    }
     if (matches(b, 'inventory', e.code)) {
       if (this.inventory.visible) this.closeModal();
       else this.openModal('inventory');
@@ -669,7 +696,7 @@ export class UIScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     this.controls.update();
-    this.hud.update();
+    this.hud.update(delta / 1000);
     this.topBar.update(delta / 1000);
     this.map.update(delta / 1000);
     // Небо стоит на месте, пока мир на паузе

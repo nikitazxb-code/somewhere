@@ -186,6 +186,8 @@ export const PALETTE = {
   tone: 0x8f8a80,
   toneLight: 0xcfc8b8,
   caption: 0xe8d590,
+  comicGlow: 0xd8ecf6,
+  comicShade: 0x3b4458,
   // Сутки и погода
   night: 0x0c1230,
   mist: 0xb8c0c4,

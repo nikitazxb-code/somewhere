@@ -12,6 +12,8 @@ interface BarButton {
   action: TopBarAction;
   rect: Rect;
   icon: Phaser.GameObjects.Image;
+  /** Подпись клавиши в углу (только для клавиатуры и мыши). */
+  key: Phaser.GameObjects.Text;
   visible: boolean;
 }
 
@@ -30,6 +32,7 @@ export class TopBar {
   private pulse = 0;
   private u = 1;
   private visible = true;
+  private keys: Partial<Record<TopBarAction, string>> = {};
   private x = 0;
   private y = 0;
 
@@ -42,6 +45,10 @@ export class TopBar {
       action,
       rect: { x: 0, y: 0, w: 0, h: 0 },
       icon: scene.add.image(0, 0, tex, frame).setDepth(16),
+      key: scene.add
+        .text(0, 0, '', { fontFamily: UI_FONT, color: css('uiAccent'), stroke: css('outline') })
+        .setOrigin(0, 0)
+        .setDepth(17),
       visible: true,
     });
     this.buttons = [
@@ -65,6 +72,15 @@ export class TopBar {
     this.y = y;
     const fs = Math.round(12 * u);
     this.count.setFontSize(fs).setStroke(css('outline'), Math.max(2, Math.round(fs * 0.25)));
+    const ks = Math.round(10 * u);
+    for (const b of this.buttons)
+      b.key.setFontSize(ks).setStroke(css('outline'), Math.max(2, Math.round(ks * 0.3)));
+    this.refresh();
+  }
+
+  /** Подписи клавиш в углах кнопок; пустой объект — скрыть (сенсорный ввод). */
+  setKeyHints(keys: Partial<Record<TopBarAction, string>>): void {
+    this.keys = keys;
     this.refresh();
   }
 
@@ -98,6 +114,11 @@ export class TopBar {
         .setScale(scale)
         .setPosition(Math.round(b.rect.x + size / 2), Math.round(this.y + size / 2))
         .setVisible(show);
+      const k = this.keys[b.action] ?? '';
+      b.key
+        .setText(k)
+        .setPosition(Math.round(b.rect.x + 3 * u), Math.round(this.y + 1 * u))
+        .setVisible(show && k !== '');
     }
     // Быстрый слот: что будет выпито или съедено и сколько осталось
     const quick = this.buttons.find((b) => b.action === 'quick');

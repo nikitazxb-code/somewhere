@@ -42,6 +42,26 @@ describe('раскладка сумки', () => {
       }
       expect(inside(L.details, L.panel)).toBe(true);
       if (perPage < GAME_DATA.items.size) expect(L.pager).not.toBeNull();
+      // Герой, статы и вкладки внутри окна и ни с чем не пересекаются
+      const blocks: [string, Rect][] = [
+        ['герой', L.doll],
+        ['описание', L.details],
+        ...L.stats.map((r, i): [string, Rect] => [`стат ${i}`, r]),
+        ...L.tabs.map((r, i): [string, Rect] => [`вкладка ${i}`, r]),
+        ...L.slots.map((r, i): [string, Rect] => [`слот ${i}`, r]),
+      ];
+      expect(L.tabs.length).toBe(5);
+      for (const tab of L.tabs) {
+        expect(tab.w).toBeGreaterThanOrEqual(44 * dpr - 1);
+        expect(tab.h).toBeGreaterThanOrEqual(44 * dpr - 1);
+      }
+      expect(L.doll.h).toBeGreaterThanOrEqual(60 * dpr);
+      for (const [na, a] of blocks) {
+        expect(inside(a, L.panel), na).toBe(true);
+        for (let i = 0; i < perPage; i++)
+          expect(overlap(cellRect(L, i), a), `${na} и ячейка ${i}`).toBe(false);
+        for (const [nb, b] of blocks) if (a !== b) expect(overlap(a, b), `${na} и ${nb}`).toBe(false);
+      }
     });
 
   it('безопасные зоны телефона учитываются', () => {

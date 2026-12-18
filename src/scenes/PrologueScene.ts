@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { css, PALETTE } from '../art/palette';
-import { drawBubble, drawCaption, drawComicPanel } from '../art/comic';
+import { drawBubble, drawCaption } from '../art/comic';
+import { comicAnchor, paintComicPanel } from '../art/comicPanels';
 import { heroFrame, TEX } from '../art/textures';
 import { getContext, type GameContext } from '../systems/context';
 import { t } from '../systems/I18n';
@@ -17,14 +18,14 @@ interface Label {
   ay: number;
   /** Ширина переноса, доля панели. */
   maxW: number;
-  /** Куда смотрит хвостик пузыря (доли панели); 'hero' — на героя. */
-  tail?: [number, number] | 'hero';
+  /** Куда смотрит хвостик пузыря (доли панели); 'hero' — на спрайт героя, 'anchor' — на точку рисунка. */
+  tail?: [number, number] | 'hero' | 'anchor';
   rot?: number;
 }
 
 const LABELS: Record<PanelId, Label[]> = {
   room: [{ kind: 'caption', key: 'comic.room', ax: 0.03, ay: 0.05, maxW: 0.55 }],
-  screen: [{ kind: 'bubble', key: 'comic.oneMore', ax: 0.55, ay: 0.3, maxW: 0.62, tail: [0.85, 1] }],
+  screen: [{ kind: 'bubble', key: 'comic.oneMore', ax: 0.55, ay: 0.3, maxW: 0.62, tail: 'anchor' }],
   sleep: [
     { kind: 'caption', key: 'comic.sleep', ax: 0.3, ay: 0.12, maxW: 0.6 },
     { kind: 'sfx', key: 'comic.zzz', ax: 0.8, ay: 0.36, maxW: 0.4, rot: -0.18 },
@@ -50,7 +51,9 @@ const TAP_GAP = 220;
 
 interface PanelView {
   rect: PanelRect;
-  content: Phaser.GameObjects.Graphics;
+  content: Phaser.GameObjects.Image;
+  /** Ключ canvas-текстуры с рисунком панели. */
+  texKey: string;
   mask: Phaser.GameObjects.Graphics;
   overlay: Phaser.GameObjects.Graphics | null;
   hero: Phaser.GameObjects.Image | null;
@@ -75,6 +78,8 @@ export class PrologueScene extends Phaser.Scene {
   private time0 = 0;
   private turning = false;
   private done = false;
+  private texSeq = 0;
+  private vortexClock = 0;
 
   constructor() {
     super('Prologue');
@@ -172,6 +177,7 @@ export class PrologueScene extends Phaser.Scene {
   private clearViews(): void {
     for (const v of this.views) {
       v.content.destroy();
+      if (this.textures.exists(v.texKey)) this.textures.remove(v.texKey);
       v.mask.destroy();
       v.overlay?.destroy();
       v.hero?.destroy();
@@ -190,19 +196,27 @@ export class PrologueScene extends Phaser.Scene {
       true,
     );
     const geo = mask.createGeometryMask();
+    // Рисунок панели — canvas-текстура в пикселях экрана, без масштабирования
+    const pw = Math.max(1, Math.round(r.w));
+    const ph = Math.max(1, Math.round(r.h));
+    const texKey = `comic-${r.id}-${this.texSeq++}`;
+    const tex = this.textures.createCanvas(texKey, pw, ph);
+    if (tex) {
+      paintComicPanel(tex.getContext(), r.id, pw, ph, this.time0);
+      tex.refresh();
+    }
     const content = this.add
-      .graphics()
-      .setPosition(Math.round(r.x), Math.round(r.y))
+      .image(Math.round(r.x), Math.round(r.y), texKey)
+      .setOrigin(0)
       .setDepth(1)
       .setMask(geo);
-    drawComicPanel(content, r.id, Math.round(r.w), Math.round(r.h), this.time0);
     let hero: Phaser.GameObjects.Image | null = null;
     if (r.id === 'arrival') {
       hero = this.add.image(0, 0, TEX.hero, heroFrame('down', 0)).setOrigin(0.5, 1).setDepth(2).setMask(geo);
       const k = Math.max(2, Math.floor((r.h * 0.34) / hero.height));
       hero.setScale(k).setPosition(Math.round(r.x + r.w * 0.36), Math.round(r.y + r.h * 0.9));
     }
-    const view: PanelView = { rect: r, content, mask, overlay: null, hero, texts: [] };
+    const view: PanelView = { rect: r, content, texKey, mask, overlay: null, hero, texts: [] };
     this.views.push(view);
     this.addLabels(view);
     if (!animate) return;
@@ -271,6 +285,12 @@ export class PrologueScene extends Phaser.Scene {
         if (l.tail === 'hero' && v.hero) {
           tx = v.hero.x + v.hero.displayWidth * 0.25;
           ty = v.hero.y - v.hero.displayHeight * 0.85;
+        } else if (l.tail === 'anchor') {
+          const a = comicAnchor(r.id, Math.round(r.w), Math.round(r.h));
+          if (a) {
+            tx = Math.round(r.x) + a[0];
+            ty = Math.round(r.y) + a[1];
+          }
         } else if (Array.isArray(l.tail)) {
           tx = r.x + r.w * l.tail[0];
           ty = r.y + r.h * l.tail[1];
@@ -332,10 +352,17 @@ export class PrologueScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     if (this.done) return;
     this.time0 += delta / 1000;
-    // Вихрь анимирован
-    for (const v of this.views)
-      if (v.rect.id === 'vortex')
-        drawComicPanel(v.content, 'vortex', Math.round(v.rect.w), Math.round(v.rect.h), this.time0);
+    // Вихрь анимирован; перерисовка ~30 раз в секунду
+    this.vortexClock += delta;
+    if (this.vortexClock >= 33) {
+      this.vortexClock = 0;
+      for (const v of this.views) {
+        if (v.rect.id !== 'vortex') continue;
+        const tex = this.textures.get(v.texKey) as Phaser.Textures.CanvasTexture;
+        paintComicPanel(tex.getContext(), 'vortex', tex.width, tex.height, this.time0);
+        tex.refresh();
+      }
+    }
     if (this.turning) return;
     this.hold += delta;
     const ids = COMIC_PAGES[this.page] ?? [];

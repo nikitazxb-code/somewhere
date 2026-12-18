@@ -1,6 +1,18 @@
 import { PixelCanvas } from './PixelCanvas';
 
-export type IconName = 'attack' | 'action' | 'dodge' | 'bag' | 'star' | 'close' | 'scroll' | 'pause';
+export type IconName =
+  | 'attack'
+  | 'action'
+  | 'dodge'
+  | 'bag'
+  | 'star'
+  | 'close'
+  | 'scroll'
+  | 'pause'
+  | 'heart'
+  | 'shield'
+  | 'speed'
+  | 'all';
 export const ICON_NAMES: readonly IconName[] = [
   'attack',
   'action',
@@ -9,6 +21,11 @@ export const ICON_NAMES: readonly IconName[] = [
   'star',
   'close',
   'scroll',
+  'pause',
+  'heart',
+  'shield',
+  'speed',
+  'all',
 ];
 
 /** Иконки кнопок 16×16, без текста. */
@@ -81,6 +98,49 @@ export function drawIcon(name: IconName): PixelCanvas {
       // Пауза: две полосы
       p.rect(4, 3, 3, 10, 'white');
       p.rect(9, 3, 3, 10, 'white');
+      break;
+    case 'heart':
+      // Сердце здоровья
+      p.rect(3, 4, 4, 5, 'hpBar');
+      p.rect(9, 4, 4, 5, 'hpBar');
+      p.rect(2, 5, 12, 4, 'hpBar');
+      p.rect(3, 9, 10, 2, 'hpBar');
+      p.rect(5, 11, 6, 1, 'hpBar');
+      p.rect(6, 12, 4, 1, 'hpBar');
+      p.rect(7, 13, 2, 1, 'hpBar');
+      p.rect(4, 5, 2, 2, 'white');
+      break;
+    case 'shield':
+      // Щит защиты
+      p.rect(3, 2, 10, 7, 'metal');
+      p.rect(4, 9, 8, 2, 'metal');
+      p.rect(5, 11, 6, 1, 'metal');
+      p.rect(6, 12, 4, 1, 'metal');
+      p.rect(7, 13, 2, 1, 'metal');
+      p.rect(7, 3, 2, 9, 'uiAccent');
+      p.rect(4, 5, 8, 2, 'uiAccent');
+      p.rect(3, 2, 1, 7, 'steel');
+      break;
+    case 'speed':
+      // Песочные часы: скорость удара
+      p.rect(3, 2, 10, 2, 'woodLight');
+      p.rect(3, 12, 10, 2, 'woodLight');
+      p.rect(4, 4, 8, 2, 'glass');
+      p.rect(5, 6, 6, 1, 'glass');
+      p.rect(7, 7, 2, 2, 'sand');
+      p.rect(5, 9, 6, 1, 'glass');
+      p.rect(4, 10, 8, 2, 'sand');
+      p.rect(5, 4, 6, 1, 'sand');
+      break;
+    case 'all':
+      // Четыре клетки: «всё»
+      for (const [x, y] of [
+        [3, 3],
+        [9, 3],
+        [3, 9],
+        [9, 9],
+      ] as const)
+        p.rect(x, y, 4, 4, 'uiText');
       break;
     case 'close':
       // Крестик
