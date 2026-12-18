@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxBlocked, moveBox } from '../src/world/collision';
+import { boxBlocked, findFreeSpot, moveBox } from '../src/world/collision';
 
 const T = 16;
 // Стена в столбце тайлов x = 5
@@ -32,5 +32,17 @@ describe('коллизии', () => {
   it('проверка занятого места', () => {
     expect(boxBlocked({ x: 84, y: 40, w: 8, h: 5 }, T, wall)).toBe(true);
     expect(boxBlocked({ x: 40, y: 40, w: 8, h: 5 }, T, wall)).toBe(false);
+  });
+
+  it('застрявшего внутри камня выталкивает в ближайшее свободное место', () => {
+    // Камень 3×3 тайла вокруг (5,5)
+    const rock = (tx: number, ty: number) => tx >= 4 && tx <= 6 && ty >= 4 && ty <= 6;
+    const box = { x: 5.5 * T, y: 5.5 * T, w: 8, h: 5 };
+    expect(boxBlocked(box, T, rock)).toBe(true);
+    const p = findFreeSpot(box, T, rock, 3 * T, 1);
+    expect(p).not.toBeNull();
+    if (!p) return;
+    expect(boxBlocked({ ...box, x: p.x, y: p.y }, T, rock)).toBe(false);
+    expect(Math.hypot(p.x - box.x, p.y - box.y)).toBeLessThanOrEqual(2 * T);
   });
 });

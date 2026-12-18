@@ -49,8 +49,20 @@ export class Minimap {
   }
 
   /** Правый верхний угол с учётом безопасной зоны. Масштаб целый. */
-  layout(w: number, u: number, safeTop: number, safeRight: number): { x: number; y: number; size: number } {
-    const scale = Math.max(1, Math.round((112 * u) / MINIMAP_TILES));
+  /** leftReserved — занятая слева ширина (ряд кнопок), чтобы карта на узком экране его не перекрывала. */
+  layout(
+    w: number,
+    u: number,
+    safeTop: number,
+    safeRight: number,
+    leftReserved = 0,
+  ): { x: number; y: number; size: number } {
+    const fit = w - safeRight - leftReserved - 12 * u;
+    const want = Math.min(112 * u, fit);
+    const scale = Math.max(
+      1,
+      want >= 112 * u ? Math.round(want / MINIMAP_TILES) : Math.floor(want / MINIMAP_TILES),
+    );
     const size = MINIMAP_TILES * scale;
     const pad = Math.round(10 * u);
     const x = Math.round(w - safeRight - pad - size);

@@ -1,7 +1,6 @@
 import { matches } from '../input/keyBindings';
 import type { MapPin } from '../systems/mapPins';
 import Phaser from 'phaser';
-import { PALETTE } from '../art/palette';
 import { TEX } from '../art/textures';
 import { TILE } from '../art/tiles';
 import { GAME_DATA } from '../data/gameData';
@@ -30,7 +29,7 @@ import { mobsForBiome, pickWeighted } from '../systems/spawnTable';
 import { WorldView } from '../systems/WorldView';
 import { CHUNK, tileToChunk } from '../world/chunk';
 import { ChunkStore } from '../world/ChunkStore';
-import { boxBlocked, moveBox } from '../world/collision';
+import { boxBlocked, findFreeSpot, moveBox } from '../world/collision';
 import { Explored } from '../world/Explored';
 import { mix32, Rng } from '../world/rng';
 import { WorldGen } from '../world/WorldGen';
@@ -112,7 +111,6 @@ export class GameScene extends Phaser.Scene {
   private ctx!: GameContext;
   private player!: Player;
   private view!: WorldView;
-  private debugGfx: Phaser.GameObjects.Graphics | null = null;
   private lastTile = { x: Number.NaN, y: Number.NaN };
   /** Цель движения мышью в координатах мира. */
   private walkTarget: Vec2 | null = null;
@@ -302,7 +300,6 @@ export class GameScene extends Phaser.Scene {
       this.notify('toast.levelUp', { n: lv });
       this.effects.puff(this.player.x, this.player.cy, 1.4);
     });
-    if (DEBUG) this.debugGfx = this.add.graphics().setDepth(1e6);
 
     this.setupKeyboard();
     this.applyZoom();
@@ -407,19 +404,30 @@ export class GameScene extends Phaser.Scene {
 
   /** Телепорт с поиском ближайшего свободного места. */
   teleport(x: number, y: number): void {
+    const p = this.freeSpotNear(x, y);
+    this.player.setPosition(p.x, p.y);
+    this.walkTarget = null;
+    this.engage = null;
+  }
+
+  /** Свободное место рядом: сначала мелкий поиск, потом по тайлам подальше. */
+  private freeSpotNear(x: number, y: number): Vec2 {
     const blocked = (tx: number, ty: number) => this.world.tiles.solidAt(tx, ty);
-    for (let r = 0; r < 40; r++)
-      for (let a = 0; a < Math.max(1, r * 6); a++) {
-        const ang = (a / Math.max(1, r * 6)) * Math.PI * 2;
-        const px = x + Math.cos(ang) * r * TILE;
-        const py = y + Math.sin(ang) * r * TILE;
-        if (!boxBlocked({ x: px, y: py, w: Player.BOX_W, h: Player.BOX_H }, TILE, blocked)) {
-          this.player.setPosition(px, py);
-          this.walkTarget = null;
-          this.engage = null;
-          return;
-        }
-      }
+    const box = { x, y, w: Player.BOX_W, h: Player.BOX_H };
+    return (
+      findFreeSpot(box, TILE, blocked, 3 * TILE, 1) ??
+      findFreeSpot(box, TILE, blocked, 40 * TILE, TILE / 2) ?? { x, y }
+    );
+  }
+
+  /** Страховка от застревания: герой оказался внутри препятствия — выталкиваем. */
+  private unstick(): void {
+    const blocked = (tx: number, ty: number) => this.world.tiles.solidAt(tx, ty);
+    const box = { x: this.player.x, y: this.player.y, w: Player.BOX_W, h: Player.BOX_H };
+    if (!boxBlocked(box, TILE, blocked)) return;
+    const p = this.freeSpotNear(box.x, box.y);
+    this.player.setPosition(p.x, p.y);
+    this.walkTarget = null;
   }
 
   /** Целый масштаб мира под текущий размер экрана. */
@@ -511,6 +519,7 @@ export class GameScene extends Phaser.Scene {
     this.player.moveMul = this.hero.speedMul();
     const vel = this.player.tick(dt, move);
     if (!dead) {
+      this.unstick();
       const store = this.world.tiles;
       const next = moveBox(
         { x: this.player.x, y: this.player.y, w: Player.BOX_W, h: Player.BOX_H },
@@ -1001,7 +1010,6 @@ export class GameScene extends Phaser.Scene {
       this.lastTile = { x: tx, y: ty };
       this.onTileChanged();
     }
-    if (this.debugGfx) this.drawDebug();
   }
 
   private onTileChanged(): void {
@@ -1010,15 +1018,6 @@ export class GameScene extends Phaser.Scene {
     this.world.playerTile = { x: tx, y: ty };
     this.world.explored.reveal(tx, ty, REVEAL_RADIUS);
     this.events.emit('player-tile', tx, ty);
-  }
-
-  private drawDebug(): void {
-    const g = this.debugGfx;
-    if (!g) return;
-    g.clear();
-    g.lineStyle(1 / this.cameras.main.zoom, PALETTE.uiAccent, 0.8);
-    const size = CHUNK * TILE;
-    for (const c of this.view.loadedChunks()) g.strokeRect(c.cx * size, c.cy * size, size, size);
   }
 
   getPlayerTile(): Vec2 {

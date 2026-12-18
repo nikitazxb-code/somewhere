@@ -93,3 +93,27 @@ export function moveBox(
 export function boxBlocked(box: Box, tile: number, blocked: BlockedFn): boolean {
   return overlaps(box.x, box.y, box.w, box.h, tile, blocked);
 }
+
+/**
+ * Ближайшее свободное место для прямоугольника: обход колец с шагом step
+ * (сначала мелко, чтобы не прыгать далеко). null — в радиусе maxR места нет.
+ */
+export function findFreeSpot(
+  box: Box,
+  tile: number,
+  blocked: BlockedFn,
+  maxR: number,
+  step = 2,
+): { x: number; y: number } | null {
+  if (!overlaps(box.x, box.y, box.w, box.h, tile, blocked)) return { x: box.x, y: box.y };
+  for (let r = step; r <= maxR; r += step) {
+    const n = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
+    for (let a = 0; a < n; a++) {
+      const ang = (a / n) * Math.PI * 2;
+      const px = Math.round(box.x + Math.cos(ang) * r);
+      const py = Math.round(box.y + Math.sin(ang) * r);
+      if (!overlaps(px, py, box.w, box.h, tile, blocked)) return { x: px, y: py };
+    }
+  }
+  return null;
+}

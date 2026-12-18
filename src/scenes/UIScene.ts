@@ -149,7 +149,8 @@ export class UIScene extends Phaser.Scene {
     });
     this.hint = this.makeText(14).setOrigin(0.5, 0).setAlpha(0.95);
     this.toast = this.makeText(15).setOrigin(0.5, 0.5).setVisible(false);
-    if (DEBUG) this.debugText = this.makeText(12).setOrigin(0, 0).setColor(css('uiAccent'));
+    // В отладке только счётчик FPS слева от мини-карты
+    if (DEBUG) this.debugText = this.makeText(11).setOrigin(1, 0).setAlpha(0.85);
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onDown, this);
     this.input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
@@ -270,25 +271,24 @@ export class UIScene extends Phaser.Scene {
     };
 
     const u = this.unit;
-    const mm = this.minimap.layout(w, u, this.safe.top, this.safe.right);
+    // Ряд из пяти кнопок под HUD: 10 + 5·44 + 4·8 CSS-пикселей
+    const mm = this.minimap.layout(w, u, this.safe.top, this.safe.right, this.safe.left + 262 * u);
     this.mmRect = mm;
     const maxWrapCss = Math.min(560, w / u - 32);
-    for (const txt of [this.toast, this.debugText]) if (txt) this.styleText(txt, maxWrapCss);
+    this.styleText(this.toast, maxWrapCss);
+    if (this.debugText) this.styleText(this.debugText, 80);
     // Подсказка сверху по центру, если помещается между краем и мини-картой, иначе под ней
-    const sideCss = (w - mm.x) / u + 8;
+    this.hud.layout(this.unit, this.safe);
+    const sideCss = Math.max(w - mm.x, this.hud.right) / u + 8;
     const centerWrap = Math.min(560, w / u - 2 * sideCss);
     if (centerWrap >= 220) {
       this.styleText(this.hint, centerWrap);
       this.hint.setPosition(Math.round(w / 2), Math.round(this.safe.top + 12 * u));
-    } else {
-      this.styleText(this.hint, maxWrapCss);
-      this.hint.setPosition(Math.round(w / 2), Math.round(mm.y + mm.size + 12 * u));
-    }
+    } else this.styleText(this.hint, maxWrapCss);
     this.toast.setPosition(Math.round(w / 2), Math.round(h * 0.3));
     this.controls.layout(w, h, this.unit, this.safe);
-    this.hud.layout(this.unit, this.safe);
     this.topBar.layout(Math.round(this.safe.left + 10 * u), Math.round(this.hud.bottom + 8 * u), u);
-    this.debugText?.setPosition(Math.round(this.safe.left + 8 * u), Math.round(this.topBar.bottom + 8 * u));
+    this.debugText?.setPosition(Math.round(mm.x + mm.size), Math.round(mm.y + mm.size + 6 * u));
     this.death.layout(w, h, this.unit);
     this.inventory.layout(w, h, u, this.safe);
     this.dialog.layout(w, h, u, this.safe);
@@ -302,6 +302,11 @@ export class UIScene extends Phaser.Scene {
       u,
       Math.min(360 * u, mm.x - this.safe.left - 24 * u),
     );
+    // Узкий экран: подсказка под мини-картой и рядом кнопок с целью квеста
+    if (centerWrap < 220) {
+      const top = Math.max(mm.y + mm.size + (this.debugText ? 26 : 12) * u, this.topBar.bottom + 56 * u);
+      this.hint.setPosition(Math.round(w / 2), Math.round(top));
+    }
     // Полоса босса сверху между HUD и мини-картой, а если тесно — под ними
     const hudRight = this.hud.right + 16 * u;
     const gap = mm.x - 16 * u - hudRight;
@@ -313,7 +318,6 @@ export class UIScene extends Phaser.Scene {
       const bw = Math.min(420 * u, w - this.safe.left - this.safe.right - 48 * u);
       this.bossBar.layout(Math.round(w / 2), Math.round(top), bw, u);
     }
-    if (this.debugText) this.debugText.setY(Math.round(this.topBar.bottom + 44 * u));
     this.perks.layout(w, h, u, this.safe);
   }
 
@@ -708,16 +712,7 @@ export class UIScene extends Phaser.Scene {
       this.debugAcc += delta;
       if (this.debugAcc >= 250) {
         this.debugAcc = 0;
-        const game = this.scene.get('Game') as GameScene;
-        const tile = game.getPlayerTile();
-        this.debugText.setText(
-          `${t('debug.fps')}: ${Math.round(this.game.loop.actualFps)}\n` +
-            `${t('debug.pos')}: ${tile.x}, ${tile.y}\n` +
-            `${t('debug.scheme')}: ${this.ctx.input.scheme}  dpr ${this.ctx.dpr}\n` +
-            `${t('debug.chunks')}: ${game.getLoadedChunkCount()} / ${game.world.store.size}  seed ${this.ctx.seed}\n` +
-            `${t('debug.mobs')}: ${game.debugInfo().mobs}  ${t('debug.god')}: ${game.debugInfo().god ? '+' : '-'}\n` +
-            `${t('debug.time')}: ${Math.floor(game.hour)}:${String(Math.floor((game.hour % 1) * 60)).padStart(2, '0')}  ${t(`weather.${game.sky().weather}`)}  ${t('debug.save')}: ${Math.round(this.ctx.saves.lastSize / 1024)} KB`,
-        );
+        this.debugText.setText(`${t('debug.fps')}: ${Math.round(this.game.loop.actualFps)}`);
       }
     }
   }
