@@ -3,6 +3,8 @@
 2D top-down бродилка в средневековом фэнтези для HTML5-порталов (Playgama Bridge, YouTube Playables и др.).
 TypeScript + Vite + Phaser 3 (Arcade Physics). Вся графика рисуется кодом, внешних ассетов нет.
 
+**Играть в браузере:** https://nikitazxb-code.github.io/somewhere/ (обычная сборка `npm run build`, выложена в ветку `gh-pages`; сохранения в браузере игрока).
+
 Полное ТЗ: [TZ.md](TZ.md). Правила разработки: [CLAUDE.md](CLAUDE.md).
 
 ## Статус
