@@ -482,6 +482,9 @@ function swampTemple(site: Site, rng: Rng): SiteLayout {
   return s.out;
 }
 
+/** Где на площадке Монолита стоит герой, чтобы разбить его (смещение от центра в тайлах). */
+export const MONOLITH_SPOT = { x: 0, y: -5 } as const;
+
 /** Монолит на вершине: каменная площадка, колонны по кругу. */
 function monolith(site: Site, rng: Rng): SiteLayout {
   const s = arena(site, 'monolith');
@@ -500,7 +503,7 @@ function monolith(site: Site, rng: Rng): SiteLayout {
   // Сам Монолит: 2 тайла основания непроходимы, картинка — отдельный спрайт
   s.object(0, -6, TileId.monolithBase);
   s.object(-1, -6, TileId.monolithBase);
-  s.out.monolith = s.at(0, -5);
+  s.out.monolith = s.at(MONOLITH_SPOT.x, MONOLITH_SPOT.y);
   s.out.boss = { ...s.at(0, 0), id: ARENA_BOSS.monolith };
   return s.out;
 }

@@ -1,7 +1,7 @@
 import { TILE } from '../art/tiles';
 import type { NpcRoleId, ShardId } from '../data/types';
 import type { Vec2 } from '../input/moveVector';
-import type { Site } from '../world/siteLayout';
+import { MONOLITH_SPOT, type Site } from '../world/siteLayout';
 import type { SitePlan } from '../world/SitePlan';
 import type { HeroState } from './HeroState';
 import { t } from './I18n';
@@ -278,8 +278,12 @@ export class QuestDirector {
           best = tg;
       return best;
     }
-    if (st === 'monolith' || st === 'shatter')
-      return this.siteTarget(this.plan.quest.get('monolith'), t(`quest.main.${st}`));
+    if (st === 'monolith') return this.siteTarget(this.plan.quest.get('monolith'), t('quest.main.monolith'));
+    if (st === 'shatter') {
+      // Разбить — у самого Монолита, а не в центре арены
+      const at = this.siteTarget(this.plan.quest.get('monolith'), t('quest.main.shatter'));
+      return at && { ...at, x: at.x + MONOLITH_SPOT.x * TILE, y: at.y + MONOLITH_SPOT.y * TILE };
+    }
     return null;
   }
 
