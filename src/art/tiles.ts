@@ -65,9 +65,42 @@ export const TileId = {
   shrine: 50,
   /** Основание Монолита (непроходимо, сам Монолит — спрайт). */
   monolithBase: 51,
+  // Места и декор
+  crops: 52,
+  haystack: 53,
+  scarecrow: 54,
+  grave: 55,
+  cryptDoor: 56,
+  menhir: 57,
+  altar: 58,
+  hull: 59,
+  mast: 60,
+  cauldron: 61,
+  web: 62,
+  bones: 63,
+  rails: 64,
+  /** Собираемое: рудная жила, ягодный куст, травы, грибы, кристалл. */
+  oreVein: 65,
+  berryBush: 66,
+  herbPlant: 67,
+  mushrooms: 68,
+  stump: 69,
+  fallenLog: 70,
+  lily: 71,
+  crystal: 72,
+  signpost: 73,
+  lamppost: 74,
+  flowerbed: 75,
+  statue: 76,
+  iceRock: 77,
+  cart: 78,
+  woodpile: 79,
+  hideRack: 80,
+  mineEntrance: 81,
+  cactus: 82,
 } as const;
 export type TileIdValue = (typeof TileId)[keyof typeof TileId];
-export const TILE_COUNT = 52;
+export const TILE_COUNT = 83;
 
 /** Тайлы, через которые нельзя пройти. */
 export const BLOCKING_TILES: readonly number[] = [
@@ -100,6 +133,29 @@ export const BLOCKING_TILES: readonly number[] = [
   TileId.barrel,
   TileId.shrine,
   TileId.monolithBase,
+  TileId.haystack,
+  TileId.scarecrow,
+  TileId.grave,
+  TileId.cryptDoor,
+  TileId.menhir,
+  TileId.altar,
+  TileId.hull,
+  TileId.mast,
+  TileId.cauldron,
+  TileId.oreVein,
+  TileId.berryBush,
+  TileId.stump,
+  TileId.fallenLog,
+  TileId.crystal,
+  TileId.signpost,
+  TileId.lamppost,
+  TileId.statue,
+  TileId.iceRock,
+  TileId.cart,
+  TileId.woodpile,
+  TileId.hideRack,
+  TileId.mineEntrance,
+  TileId.cactus,
 ];
 
 const BLOCKING_SET = new Uint8Array(256);
@@ -160,6 +216,37 @@ export const MINIMAP_COLOR: Record<number, PaletteKey> = {
   [TileId.barrel]: 'wood',
   [TileId.shrine]: 'mapSite',
   [TileId.monolithBase]: 'nullMid',
+  [TileId.crops]: 'crop',
+  [TileId.haystack]: 'crop',
+  [TileId.scarecrow]: 'wood',
+  [TileId.grave]: 'stoneDark',
+  [TileId.cryptDoor]: 'mapSite',
+  [TileId.menhir]: 'stoneDark',
+  [TileId.altar]: 'mapSite',
+  [TileId.hull]: 'woodDark',
+  [TileId.mast]: 'woodDark',
+  [TileId.cauldron]: 'mapSite',
+  [TileId.web]: 'stoneLight',
+  [TileId.bones]: 'bone',
+  [TileId.rails]: 'woodDark',
+  [TileId.oreVein]: 'ore',
+  [TileId.berryBush]: 'leafDark',
+  [TileId.herbPlant]: 'herb',
+  [TileId.mushrooms]: 'flowerRed',
+  [TileId.stump]: 'bark',
+  [TileId.fallenLog]: 'bark',
+  [TileId.lily]: 'leafLight',
+  [TileId.crystal]: 'crystal',
+  [TileId.signpost]: 'wood',
+  [TileId.lamppost]: 'metalDark',
+  [TileId.flowerbed]: 'flowerRed',
+  [TileId.statue]: 'stoneLight',
+  [TileId.iceRock]: 'ice',
+  [TileId.cart]: 'wood',
+  [TileId.woodpile]: 'wood',
+  [TileId.hideRack]: 'leather',
+  [TileId.mineEntrance]: 'mapSite',
+  [TileId.cactus]: 'leaf',
 };
 
 function speckle(p: PixelCanvas, rng: Rng, base: PaletteKey, specks: PaletteKey[], count: number): void {
@@ -506,6 +593,319 @@ export function drawTile(id: number, variant = 0): PixelCanvas {
       p.rect(0, 9, 16, 1, 'nullMid');
       p.rect(3, 12, 2, 1, 'nullGlow');
       p.rect(11, 11, 2, 1, 'nullGlow');
+      break;
+    case TileId.crops:
+      // Грядка колосьев: ряды стеблей
+      for (let x = 1; x < TILE; x += 3)
+        for (let y = 2; y < TILE; y += 5) {
+          p.rect(x, y, 1, 3, 'cropDark');
+          p.rect(x, y - 1, 2, 2, 'crop');
+        }
+      break;
+    case TileId.haystack:
+      p.ellipse(8, 10, 6.5, 4.5, 'cropDark');
+      p.ellipse(8, 8.5, 5.5, 5, 'crop');
+      for (let i = 0; i < 5; i++) p.rect(rng.int(4, 10), rng.int(5, 11), 2, 1, 'cropDark');
+      p.outline();
+      break;
+    case TileId.scarecrow:
+      p.rect(7, 4, 2, 11, 'woodDark');
+      p.rect(2, 6, 12, 2, 'wood');
+      p.rect(5, 7, 6, 5, 'cloth');
+      p.rect(5, 11, 6, 1, 'clothDark');
+      p.circle(8, 3.5, 2.5, 'crop');
+      p.rect(5, 1, 6, 1, 'leather');
+      p.set(7, 3, 'outline');
+      p.set(9, 3, 'outline');
+      p.outline();
+      break;
+    case TileId.grave:
+      p.rect(4, 3, 8, 10, 'stone');
+      p.rect(5, 2, 6, 1, 'stone');
+      p.rect(4, 3, 2, 10, 'stoneLight');
+      p.rect(10, 3, 2, 10, 'stoneDark');
+      p.rect(7, 5, 2, 5, 'stoneDark');
+      p.rect(6, 6, 4, 1, 'stoneDark');
+      p.rect(3, 13, 10, 2, 'dirtDark');
+      if (rng.next() < 0.7) p.rect(rng.int(4, 9), 3, 3, 1, 'leaf');
+      p.outline();
+      break;
+    case TileId.cryptDoor:
+      p.rect(0, 0, TILE, TILE, 'stoneDark');
+      for (let y = 0; y < TILE; y += 4)
+        for (let x = (y >> 2) % 2 ? 0 : 4; x < TILE; x += 8) p.rect(x, y, 7, 3, 'stone');
+      p.rect(4, 4, 8, 12, 'outline');
+      p.rect(5, 5, 6, 11, 'void');
+      p.rect(3, 3, 10, 1, 'stoneLight');
+      p.set(7, 8, 'ghost');
+      p.set(9, 8, 'ghost');
+      break;
+    case TileId.menhir:
+      p.ellipse(8, 14, 5, 1.5, 'stoneDark');
+      p.rect(5, 1, 6, 14, 'stone');
+      p.rect(6, 0, 4, 1, 'stone');
+      p.rect(5, 1, 2, 14, 'stoneLight');
+      p.rect(9, 1, 2, 14, 'stoneDark');
+      p.rect(7, 4, 2, 1, 'crystal');
+      p.rect(7, 7, 1, 3, 'crystal');
+      p.rect(8, 11, 1, 1, 'crystal');
+      p.outline();
+      break;
+    case TileId.altar:
+      p.rect(1, 6, 14, 9, 'stoneDark');
+      p.rect(1, 5, 14, 3, 'stone');
+      p.rect(1, 5, 14, 1, 'stoneLight');
+      p.rect(3, 9, 10, 1, 'stone');
+      p.circle(8, 3.5, 2, 'crystal');
+      p.set(7, 2, 'white');
+      p.outline();
+      break;
+    case TileId.hull:
+      // Борт разбитого корабля: доски с проломами, сквозь которые виден песок, и рёбра шпангоутов
+      p.rect(0, 0, TILE, TILE, 'sand');
+      for (let y = 0; y < TILE; y += 3) {
+        const gap = rng.int(0, 15);
+        for (let x = 0; x < TILE; x++) {
+          if (Math.abs(x - gap) < 2 && rng.next() < 0.7) continue;
+          p.set(x, y, 'woodDark');
+          p.set(x, y + 1, 'wood');
+        }
+      }
+      for (const x of [3, 11]) p.rect(x, 0, 2, TILE, 'barkDark');
+      p.rect(3, 0, 1, TILE, 'bark');
+      p.rect(11, 0, 1, TILE, 'bark');
+      p.set(rng.int(1, 14), rng.int(1, 14), 'leafDark');
+      break;
+    case TileId.mast:
+      p.ellipse(8, 9, 6, 5, 'sand');
+      p.rect(6, 1, 4, 13, 'wood');
+      p.rect(6, 1, 1, 13, 'woodLight');
+      p.rect(3, 4, 10, 2, 'woodDark');
+      p.rect(9, 6, 5, 5, 'tent');
+      p.rect(9, 10, 5, 1, 'tentDark');
+      p.outline();
+      break;
+    case TileId.cauldron:
+      p.ellipse(8, 10, 6, 4.5, 'outline');
+      p.ellipse(8, 9.5, 5.5, 4, 'metalDark');
+      p.ellipse(8, 7.5, 5, 2, 'potionGreen');
+      p.set(6, 7, 'slimeLight');
+      p.set(10, 8, 'slimeLight');
+      p.rect(3, 14, 2, 1, 'fire');
+      p.rect(11, 14, 2, 1, 'fire');
+      p.rect(7, 14, 2, 1, 'fireLight');
+      p.outline();
+      break;
+    case TileId.web:
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI;
+        p.line(8 - Math.cos(a) * 7, 8 - Math.sin(a) * 7, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, 'white');
+      }
+      for (const r of [2, 4.5, 7])
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          p.set(Math.round(8 + Math.cos(a) * r), Math.round(8 + Math.sin(a) * r), 'stoneLight');
+        }
+      break;
+    case TileId.bones:
+      p.line(3, 11, 9, 9, 'bone');
+      p.line(4, 12, 10, 10, 'boneDark');
+      p.circle(11, 7, 2.5, 'bone');
+      p.set(10, 7, 'outline');
+      p.set(12, 7, 'outline');
+      p.rect(10, 9, 3, 1, 'boneDark');
+      p.line(2, 5, 5, 7, 'bone');
+      p.outline();
+      break;
+    case TileId.rails:
+      for (let y = 1; y < TILE; y += 4) p.rect(2, y, 12, 2, 'woodDark');
+      p.rect(4, 0, 1, TILE, 'metal');
+      p.rect(11, 0, 1, TILE, 'metal');
+      break;
+    case TileId.oreVein:
+      p.circle(8, 9, 6, 'stoneDark');
+      p.circle(7.5, 8.5, 5, 'stone');
+      p.rect(5, 6, 3, 1, 'stoneLight');
+      for (const [x, y] of [
+        [6, 9],
+        [9, 7],
+        [10, 10],
+        [7, 12],
+      ] as const) {
+        p.rect(x, y, 2, 1, 'ore');
+        p.set(x, y, 'gold');
+      }
+      p.outline();
+      break;
+    case TileId.berryBush:
+      p.circle(8, 9, 5.5, 'leafDark');
+      p.circle(7.5, 8.5, 4.5, 'leaf');
+      p.circle(6, 7, 1.5, 'leafLight');
+      for (const [x, y] of [
+        [5, 9],
+        [8, 6],
+        [10, 9],
+        [7, 11],
+        [11, 7],
+      ] as const) {
+        p.set(x, y, 'berry');
+        p.set(x + 1, y, 'berryLight');
+      }
+      p.outline();
+      break;
+    case TileId.herbPlant:
+      for (let i = 0; i < 3; i++) {
+        const x = 4 + i * 4;
+        p.line(x, 14, x + rng.int(-1, 1), 8, 'leafDark');
+        p.rect(x - 1, 9 + (i % 2), 3, 2, 'herb');
+        p.set(x, 7, 'flowerBlue');
+      }
+      break;
+    case TileId.mushrooms:
+      for (const [x, y, r] of [
+        [5, 10, 2.5],
+        [10, 8, 2],
+        [11, 12, 1.5],
+      ] as const) {
+        p.rect(x, y, 1, 3, 'apron');
+        p.ellipse(x, y, r, r * 0.7, 'flowerRed');
+        p.set(x - 1, y - 1, 'white');
+      }
+      p.outline();
+      break;
+    case TileId.stump:
+      p.ellipse(8, 11, 5, 3, 'barkDark');
+      p.rect(3, 7, 10, 4, 'bark');
+      p.ellipse(8, 7, 5, 2.5, 'woodLight');
+      p.ellipse(8, 7, 2.5, 1, 'wood');
+      p.set(14, 12, 'leaf');
+      p.outline();
+      break;
+    case TileId.fallenLog:
+      p.rect(1, 7, 13, 6, 'bark');
+      p.rect(1, 7, 13, 1, 'woodLight');
+      p.rect(1, 11, 13, 2, 'barkDark');
+      p.ellipse(14, 10, 1.5, 3, 'woodLight');
+      p.set(14, 10, 'wood');
+      p.rect(rng.int(3, 9), 6, 3, 1, 'leaf');
+      p.outline();
+      break;
+    case TileId.lily:
+      waves(p, rng, 'water', 'waterLight', 'waterDeep');
+      p.ellipse(6, 7, 3, 2.5, 'leafLight');
+      p.set(6, 7, 'water');
+      p.set(7, 7, 'water');
+      p.ellipse(11, 11, 2, 1.5, 'leaf');
+      p.set(5, 6, 'flowerRed');
+      break;
+    case TileId.crystal:
+      p.ellipse(8, 13, 5, 2, 'stoneDark');
+      p.line(8, 1, 8, 12, 'crystal');
+      p.rect(6, 3, 4, 10, 'crystal');
+      p.rect(9, 3, 1, 10, 'crystalDark');
+      p.rect(2, 7, 3, 6, 'crystalDark');
+      p.rect(11, 8, 3, 5, 'crystal');
+      p.set(7, 4, 'white');
+      p.set(12, 9, 'white');
+      p.outline();
+      break;
+    case TileId.signpost:
+      p.rect(7, 4, 2, 11, 'woodDark');
+      p.rect(2, 3, 10, 3, 'wood');
+      p.rect(12, 4, 1, 1, 'wood');
+      p.rect(5, 7, 9, 3, 'wood');
+      p.rect(4, 8, 1, 1, 'wood');
+      p.rect(3, 4, 6, 1, 'woodDark');
+      p.rect(7, 8, 5, 1, 'woodDark');
+      p.outline();
+      break;
+    case TileId.lamppost:
+      p.rect(7, 5, 2, 10, 'metalDark');
+      p.rect(5, 14, 6, 1, 'metalDark');
+      p.rect(5, 1, 6, 5, 'metalDark');
+      p.rect(6, 2, 4, 3, 'fireLight');
+      p.set(7, 2, 'white');
+      p.outline();
+      break;
+    case TileId.flowerbed:
+      p.rect(1, 4, 14, 9, 'dirtDark');
+      p.rect(1, 4, 14, 1, 'dirt');
+      for (let i = 0; i < 9; i++) {
+        const x = rng.int(2, 13);
+        const y = rng.int(5, 11);
+        p.set(x, y + 1, 'grassDark');
+        p.set(x, y, rng.pick<PaletteKey>(['flowerRed', 'flowerYellow', 'flowerBlue', 'white']));
+      }
+      break;
+    case TileId.statue:
+      p.rect(3, 12, 10, 3, 'stoneDark');
+      p.rect(4, 11, 8, 1, 'stone');
+      p.rect(6, 5, 4, 6, 'stone');
+      p.circle(8, 3, 2, 'stone');
+      p.rect(10, 5, 3, 1, 'stone');
+      p.rect(12, 1, 1, 5, 'stoneLight');
+      p.rect(6, 5, 1, 6, 'stoneLight');
+      p.rect(rng.int(5, 8), 7, 2, 2, 'leaf');
+      p.outline();
+      break;
+    case TileId.iceRock:
+      p.circle(8, 9, 6, 'crystalDark');
+      p.circle(7.5, 8.5, 5, 'ice');
+      p.rect(5, 5, 3, 2, 'white');
+      p.line(6, 10, 10, 7, 'crystalDark');
+      p.outline();
+      break;
+    case TileId.cart:
+      p.rect(2, 4, 12, 7, 'wood');
+      p.rect(2, 4, 12, 1, 'woodLight');
+      p.rect(2, 10, 12, 1, 'woodDark');
+      p.circle(4, 12, 2.5, 'woodDark');
+      p.circle(12, 12, 2.5, 'woodDark');
+      p.set(4, 12, 'metal');
+      p.set(12, 12, 'metal');
+      p.rect(4, 2, 3, 2, 'ore');
+      p.rect(8, 2, 3, 2, 'stone');
+      p.outline();
+      break;
+    case TileId.woodpile:
+      for (let r = 0; r < 3; r++)
+        for (let k = 0; k < 3 - r; k++) {
+          const x = 3 + k * 4 + r * 2;
+          const y = 11 - r * 3;
+          p.circle(x + 1, y, 1.8, 'woodLight');
+          p.set(x + 1, y, 'wood');
+        }
+      p.outline();
+      break;
+    case TileId.hideRack:
+      p.rect(2, 2, 1, 13, 'woodDark');
+      p.rect(13, 2, 1, 13, 'woodDark');
+      p.rect(1, 2, 14, 1, 'wood');
+      p.rect(4, 3, 8, 8, 'boar');
+      p.rect(5, 4, 6, 6, 'boarDark');
+      p.rect(3, 3, 1, 2, 'boar');
+      p.rect(12, 3, 1, 2, 'boar');
+      p.outline();
+      break;
+    case TileId.mineEntrance:
+      p.rect(0, 0, TILE, TILE, 'rockGroundDark');
+      p.rect(3, 4, 10, 12, 'void');
+      p.rect(2, 3, 2, 13, 'woodDark');
+      p.rect(12, 3, 2, 13, 'woodDark');
+      p.rect(1, 2, 14, 2, 'wood');
+      p.rect(4, 15, 1, 1, 'metal');
+      p.rect(11, 15, 1, 1, 'metal');
+      break;
+    case TileId.cactus:
+      // Сухой колючий куст пустоши
+      p.rect(7, 3, 3, 12, 'leaf');
+      p.rect(7, 3, 1, 12, 'leafLight');
+      p.rect(3, 6, 2, 5, 'leaf');
+      p.rect(3, 10, 4, 2, 'leaf');
+      p.rect(12, 5, 2, 4, 'leaf');
+      p.rect(10, 8, 3, 2, 'leaf');
+      p.set(8, 2, 'flowerYellow');
+      p.outline();
       break;
     case TileId.deadBush:
       for (let i = 0; i < 5; i++) {

@@ -76,6 +76,37 @@ export function drawSpit(): PixelCanvas {
   return p;
 }
 
+/** Ледяной осколок посоха. */
+export function drawFrost(): PixelCanvas {
+  const p = new PixelCanvas(8, 8);
+  p.line(1, 3, 6, 3, 'crystal');
+  p.line(1, 4, 6, 4, 'ice');
+  p.set(7, 3, 'white');
+  p.set(7, 4, 'white');
+  p.set(3, 2, 'crystalDark');
+  p.set(3, 5, 'crystalDark');
+  p.outline('crystalDark');
+  return p;
+}
+
+/** Клад: крестик на земле (0) и разрытая яма (1). */
+export function drawDig(dug: boolean): PixelCanvas {
+  const p = new PixelCanvas(16, 16);
+  if (dug) {
+    p.ellipse(8, 11, 5.5, 3, 'dirtDark');
+    p.ellipse(8, 11.5, 3.5, 1.8, 'outline');
+    p.rect(2, 8, 3, 2, 'dirt');
+    p.rect(12, 9, 2, 2, 'dirt');
+    return p;
+  }
+  p.ellipse(8, 11, 5, 2.5, 'dirt');
+  p.line(5, 8, 11, 14, 'flowerRed');
+  p.line(5, 9, 10, 14, 'flowerRed');
+  p.line(11, 8, 5, 14, 'flowerRed');
+  p.line(11, 9, 6, 14, 'flowerRed');
+  return p;
+}
+
 /** Костёр, 3 кадра пламени. */
 export function drawCampfire(frame: number): PixelCanvas {
   const p = new PixelCanvas(16, 16);

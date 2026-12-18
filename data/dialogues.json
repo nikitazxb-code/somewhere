@@ -269,6 +269,41 @@
           ]
         }
       }
+    },
+    "witch": {
+      "start": "hello",
+      "nodes": {
+        "hello": {
+          "text": ["dlg.witch.hello1", "dlg.witch.hello2", "dlg.witch.hello3"],
+          "options": [
+            {
+              "text": "dlg.opt.trade",
+              "action": "trade"
+            },
+            {
+              "text": "dlg.opt.rumor",
+              "next": "rumor"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        },
+        "rumor": {
+          "text": ["dlg.witch.rumor1", "dlg.witch.rumor2", "dlg.witch.rumor3"],
+          "options": [
+            {
+              "text": "dlg.opt.trade",
+              "action": "trade"
+            },
+            {
+              "text": "dlg.opt.bye",
+              "action": "close"
+            }
+          ]
+        }
+      }
     }
   }
 }

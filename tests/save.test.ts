@@ -67,6 +67,7 @@ function sampleGame(): { save: GameSave; hero: HeroState; quests: QuestState; ch
     bosses: [...changes.defeatedBosses],
     villages: [...changes.visitedVillages],
     explored: exploredToSave(explored),
+    harvest: [2049, 2050, 66, 900],
     pins: [{ x: 2050, y: 2040, kind: 'star' }],
   };
   return { save, hero, quests, changes };

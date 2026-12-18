@@ -52,7 +52,17 @@
         "boots_leather",
         "shield_wood",
         "helm_iron",
-        "mail_iron"
+        "mail_iron",
+        "apple",
+        "cheese",
+        "fish_dried",
+        "club_wood",
+        "shield_buckler",
+        "hood_ranger",
+        "bow_hunter",
+        "boots_fur",
+        "dagger_steel",
+        "pickaxe"
       ]
     },
     {
@@ -180,6 +190,37 @@
           "eye": "eye"
         }
       }
+    },
+    {
+      "id": "witch",
+      "role": "trader",
+      "dialogue": "witch",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "staff",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "witch",
+          "clothShade": "witchDark",
+          "accent": "potionGreen",
+          "eye": "eye"
+        }
+      },
+      "stock": [
+        "potion_small",
+        "potion_big",
+        "potion_great",
+        "elixir_strength",
+        "elixir_stone",
+        "elixir_swift",
+        "mushroom",
+        "pie",
+        "hat_wizard",
+        "robe_mage",
+        "staff_frost"
+      ]
     }
   ]
 }

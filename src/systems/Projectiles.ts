@@ -32,7 +32,12 @@ export interface ProjectileHooks {
   burst(p: Projectile, x: number, y: number): void;
 }
 
-const TEX_OF: Record<ProjectileKind, string> = { arrow: TEX.arrow, fireball: TEX.fireball, spit: TEX.spit };
+const TEX_OF: Record<ProjectileKind, string> = {
+  arrow: TEX.arrow,
+  fireball: TEX.fireball,
+  spit: TEX.spit,
+  frost: TEX.frost,
+};
 
 /** Пул снарядов: стрелы, огненные шары, плевки. */
 export class Projectiles {

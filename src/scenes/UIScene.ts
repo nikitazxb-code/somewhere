@@ -625,7 +625,7 @@ export class UIScene extends Phaser.Scene {
     }
     if (step.action === 'trade' && req.site) {
       this.dialog.setVisible(false);
-      this.trade.open(this.game2.tradeStock(req.site));
+      this.trade.open(this.game2.tradeStock(req.site, req.npcId));
       return;
     }
     if (step.action === 'quest') {

@@ -74,6 +74,8 @@ export interface GameSave {
   villages: number[];
   /** Исследованное, см. exploredCodec. */
   explored: string;
+  /** Собранные места: [x, y, тайл, до-когда, ...] (см. Harvest). */
+  harvest: number[];
   /** Метки игрока на карте. */
   pins: MapPin[];
 }
@@ -201,6 +203,7 @@ function parseGame(v: unknown): GameSave | null {
     bosses: strList(v.bosses),
     villages: numList(v.villages),
     explored: str(v.explored, ''),
+    harvest: numList(v.harvest).map(Math.floor),
     pins: parsePins(v.pins),
   };
 }

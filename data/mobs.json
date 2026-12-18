@@ -679,6 +679,200 @@
           "eye": "nullGlow"
         }
       }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0,
+      "packAlert": true,
+      "id": "crab",
+      "hp": 26,
+      "damage": 7,
+      "armor": 3,
+      "speed": 44,
+      "xp": 8,
+      "aggro": 80,
+      "reach": 13,
+      "cooldown": 1.1,
+      "windup": 0.35,
+      "pack": [2, 3],
+      "biomes": ["beach"],
+      "weight": 3,
+      "loot": "crab",
+      "sprite": {
+        "shape": "spider",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "crab",
+          "shade": "crabDark",
+          "accent": "sand",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0,
+      "packAlert": true,
+      "id": "ghost",
+      "hp": 30,
+      "damage": 9,
+      "armor": 0,
+      "speed": 50,
+      "xp": 13,
+      "aggro": 110,
+      "reach": 14,
+      "cooldown": 1.2,
+      "windup": 0.45,
+      "pack": [2, 3],
+      "biomes": [],
+      "weight": 0,
+      "loot": "ghost",
+      "sprite": {
+        "shape": "wraith",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "ghost",
+          "shade": "ghostDark",
+          "cloth": "ghost",
+          "clothShade": "ghostDark",
+          "accent": "white",
+          "eye": "outline"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0,
+      "packAlert": false,
+      "id": "bear",
+      "hp": 90,
+      "damage": 14,
+      "armor": 2,
+      "speed": 54,
+      "xp": 28,
+      "aggro": 90,
+      "reach": 18,
+      "cooldown": 1.5,
+      "windup": 0.6,
+      "pack": [1, 1],
+      "biomes": ["forest", "denseForest", "snow"],
+      "weight": 1,
+      "loot": "bear",
+      "sprite": {
+        "shape": "beast",
+        "size": 24,
+        "weapon": "none",
+        "colors": {
+          "main": "bear",
+          "shade": "bearDark",
+          "accent": "tusk",
+          "eye": "eye"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0,
+      "packAlert": true,
+      "id": "scorpion",
+      "hp": 32,
+      "damage": 10,
+      "armor": 2,
+      "speed": 56,
+      "xp": 11,
+      "aggro": 100,
+      "reach": 14,
+      "cooldown": 1.1,
+      "windup": 0.4,
+      "pack": [1, 2],
+      "biomes": ["wasteland"],
+      "weight": 2,
+      "loot": "scorpion",
+      "sprite": {
+        "shape": "spider",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "scorpion",
+          "shade": "scorpionDark",
+          "accent": "goldDark",
+          "eye": "mobEye"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0.2,
+      "packAlert": true,
+      "id": "frost_wolf",
+      "hp": 32,
+      "damage": 9,
+      "armor": 1,
+      "speed": 68,
+      "xp": 11,
+      "aggro": 110,
+      "reach": 13,
+      "cooldown": 1,
+      "windup": 0.3,
+      "pack": [2, 4],
+      "biomes": ["snow", "mountains"],
+      "weight": 2,
+      "loot": "frost_wolf",
+      "sprite": {
+        "shape": "beast",
+        "size": 16,
+        "weapon": "none",
+        "colors": {
+          "main": "frostFur",
+          "shade": "frostFurDark",
+          "accent": "white",
+          "eye": "crystal"
+        }
+      }
+    },
+    {
+      "ai": "ranged",
+      "keepAway": 60,
+      "flee": 0,
+      "packAlert": true,
+      "id": "bandit_archer",
+      "hp": 30,
+      "damage": 8,
+      "armor": 1,
+      "speed": 50,
+      "xp": 13,
+      "aggro": 140,
+      "reach": 110,
+      "cooldown": 1.7,
+      "windup": 0.5,
+      "projectile": {
+        "kind": "arrow",
+        "speed": 140
+      },
+      "pack": [1, 2],
+      "biomes": ["plains", "forest", "hills"],
+      "weight": 1,
+      "loot": "bandit_archer",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 16,
+        "weapon": "bow",
+        "colors": {
+          "main": "skin",
+          "shade": "skinShade",
+          "cloth": "leaf",
+          "clothShade": "leafDark",
+          "accent": "bark",
+          "eye": "eye"
+        }
+      }
     }
   ]
 }

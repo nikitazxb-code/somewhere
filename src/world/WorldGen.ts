@@ -102,7 +102,7 @@ export class WorldGen {
         if (t.river !== null) g = t.river;
         else {
           g = groundFor(t, r1, this.detail.noise(x / 9, y / 9));
-          o = objectFor(t.biome, r2, g);
+          o = objectFor(t, r2, g);
         }
         // Безопасная поляна у старта
         const sd = Math.hypot(x - sx, y - sy);
@@ -179,8 +179,15 @@ function groundFor(t: TerrainSample, r: number, detail: number): number {
   }
 }
 
-/** Объект в тайле: плотность зависит от биома. id + 1, 0 — пусто. */
-function objectFor(biome: BiomeId, r: number, ground: number): number {
+/**
+ * Объект в тайле: плотность зависит от биома. id + 1, 0 — пусто.
+ * Новые объекты дописываются в конец таблиц: старые деревья и камни остаются на месте.
+ */
+function objectFor(t: TerrainSample, r: number, ground: number): number {
+  const biome: BiomeId = t.biome;
+  // Кувшинки на мелководье озёр и у берега
+  if (ground === TileId.water && biome === Biome.water && t.h > H.sea - 0.012 && r < 0.02)
+    return TileId.lily + 1;
   if (ground === TileId.water || ground === TileId.deepWater || ground === TileId.bogWater) return NO_OBJECT;
   const pick = (table: [number, number][]): number => {
     let acc = 0;
@@ -196,47 +203,82 @@ function objectFor(biome: BiomeId, r: number, ground: number): number {
         [0.015, TileId.tree],
         [0.025, TileId.bush],
         [0.004, TileId.rock],
+        [0.004, TileId.berryBush],
+        [0.006, TileId.herbPlant],
+        [0.002, TileId.stump],
+        [0.0003, TileId.statue],
       ]);
     case Biome.forest:
       return pick([
         [0.13, TileId.tree],
         [0.02, TileId.pine],
         [0.04, TileId.bush],
+        [0.008, TileId.berryBush],
+        [0.01, TileId.stump],
+        [0.006, TileId.fallenLog],
+        [0.006, TileId.mushrooms],
+        [0.004, TileId.herbPlant],
       ]);
     case Biome.denseForest:
       return pick([
         [0.2, TileId.tree],
         [0.08, TileId.pine],
         [0.03, TileId.bush],
+        [0.012, TileId.mushrooms],
+        [0.008, TileId.fallenLog],
+        [0.006, TileId.stump],
+        [0.003, TileId.web],
       ]);
     case Biome.swamp:
       return pick([
         [0.04, TileId.deadTree],
         [0.1, TileId.reeds],
         [0.02, TileId.tree],
+        [0.01, TileId.mushrooms],
+        [0.008, TileId.herbPlant],
+        [0.002, TileId.bones],
       ]);
     case Biome.hills:
       return pick([
         [0.03, TileId.rock],
         [0.03, TileId.pine],
         [0.03, TileId.bush],
+        [0.006, TileId.herbPlant],
+        [0.004, TileId.oreVein],
+        [0.004, TileId.berryBush],
+        [0.003, TileId.stump],
+        [0.0004, TileId.statue],
       ]);
     case Biome.mountains:
       return pick([
         [0.1, TileId.boulder],
         [0.04, TileId.pine],
         [0.03, TileId.rock],
+        [0.01, TileId.oreVein],
+        [0.002, TileId.crystal],
       ]);
     case Biome.snow:
       return pick([
         [0.05, TileId.snowPine],
         [0.04, TileId.boulder],
+        [0.02, TileId.iceRock],
+        [0.002, TileId.crystal],
       ]);
     case Biome.wasteland:
       return pick([
         [0.04, TileId.deadBush],
         [0.02, TileId.rock],
         [0.008, TileId.deadTree],
+        [0.015, TileId.cactus],
+        [0.006, TileId.bones],
+        [0.002, TileId.oreVein],
+      ]);
+    case Biome.beach:
+      // Выброшенные бревна и камни
+      return pick([
+        [0.003, TileId.fallenLog],
+        [0.003, TileId.rock],
+        [0.002, TileId.bones],
       ]);
     default:
       return NO_OBJECT;

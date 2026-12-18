@@ -17,7 +17,16 @@ const ZOOM_MAX = 8;
 /** Сдвиг, после которого касание считается перетаскиванием, CSS-пиксели. */
 const TAP_CSS = 8;
 
-export type MarkerKind = 'player' | 'target' | 'village' | 'arena' | 'arenaDone' | 'monolith';
+export type MarkerKind =
+  | 'player'
+  | 'target'
+  | 'village'
+  | 'arena'
+  | 'arenaDone'
+  | 'monolith'
+  /** Открытое место: лагерь, руины, хутор, шахта… */
+  | 'poi'
+  | 'dungeon';
 
 export interface MapMarker {
   x: number;
@@ -343,6 +352,15 @@ export class MapPanel {
             1,
           );
           g.lineBetween(sx - r, sy - r, sx + r, sy + r).lineBetween(sx - r, sy + r, sx + r, sy - r);
+          break;
+        case 'poi':
+          g.fillStyle(PALETTE.mapSite, 1);
+          g.fillCircle(sx, sy, r * 0.6).strokeCircle(sx, sy, r * 0.6);
+          break;
+        case 'dungeon':
+          g.fillStyle(PALETTE.stoneDark, 1);
+          g.fillTriangle(sx, sy - r, sx + r, sy + r * 0.8, sx - r, sy + r * 0.8);
+          g.strokeTriangle(sx, sy - r, sx + r, sy + r * 0.8, sx - r, sy + r * 0.8);
           break;
         case 'monolith':
           g.fillStyle(PALETTE.nullGlow, 1).fillRect(sx - r / 2, sy - r * 1.5, r, r * 3);

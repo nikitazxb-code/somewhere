@@ -78,7 +78,51 @@ const ALLOWED: Record<SiteKind, readonly BiomeId[]> = {
   boss_wastes: [Biome.wasteland, Biome.mountains, Biome.hills],
   boss_swamp: [Biome.swamp],
   monolith: [Biome.snow, Biome.mountains, Biome.hills],
+  farm: [Biome.plains, Biome.hills],
+  graveyard: [Biome.plains, Biome.forest, Biome.hills, Biome.swamp, Biome.wasteland],
+  stone_circle: [Biome.hills, Biome.plains, Biome.mountains, Biome.snow],
+  shipwreck: [Biome.beach],
+  witch_hut: [Biome.swamp, Biome.denseForest],
+  mine: [Biome.mountains, Biome.hills],
+  nest: [Biome.denseForest, Biome.forest],
+  oasis: [Biome.wasteland],
+  cabin: [Biome.snow, Biome.mountains, Biome.forest],
+  treasure: [
+    Biome.plains,
+    Biome.forest,
+    Biome.denseForest,
+    Biome.hills,
+    Biome.mountains,
+    Biome.snow,
+    Biome.wasteland,
+    Biome.beach,
+    Biome.swamp,
+  ],
 };
+
+/**
+ * Малые места: второй проход по своей сетке, после основных площадок
+ * (номера старых площадок не меняются — сохранения остаются верными).
+ * Вид выбирается по биому в точке, вес — насколько часто.
+ */
+const MINOR_CELL = 96;
+const MINOR_PAD = 10;
+/** Доля ячеек малой сетки, где пробуем поставить место. */
+const MINOR_DENSITY = 0.6;
+const MINOR_WEIGHT: [SiteKind, number][] = [
+  ['farm', 3],
+  ['graveyard', 1.5],
+  ['stone_circle', 2],
+  ['shipwreck', 6],
+  ['witch_hut', 3],
+  ['mine', 3],
+  ['nest', 2],
+  ['oasis', 4],
+  ['cabin', 3],
+  ['treasure', 1],
+];
+/** Виды площадок, которые накладываются под дорогами (дорога сквозь них проходит). */
+export const MINOR_KINDS: ReadonlySet<SiteKind> = new Set(MINOR_WEIGHT.map(([k]) => k));
 
 /** Если нужного биома в кольце нет, годится любая суша (площадка сама стелет свою землю). */
 const ANY_LAND: readonly BiomeId[] = [
@@ -154,7 +198,40 @@ export class SitePlan {
           }
         }
       }
+    this.placeMinor(avoid);
     this.planRoads();
+  }
+
+  /** Малые места: на каждую ячейку до трёх попыток, вид — из подходящих биому точки. */
+  private placeMinor(avoid: { x: number; y: number; r: number }): void {
+    const seed = this.seed;
+    const cells = Math.floor(WORLD_TILES / MINOR_CELL);
+    const span = MINOR_CELL - 2 * MINOR_PAD;
+    for (let cy = 0; cy < cells; cy++)
+      for (let cx = 0; cx < cells; cx++) {
+        if (randomAt(seed, cx, cy, 1901) >= MINOR_DENSITY) continue;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const x = cx * MINOR_CELL + MINOR_PAD + Math.floor(randomAt(seed, cx, cy, 1910 + attempt) * span);
+          const y = cy * MINOR_CELL + MINOR_PAD + Math.floor(randomAt(seed, cx, cy, 1920 + attempt) * span);
+          const biome = this.terrain(x, y).biome;
+          const options = MINOR_WEIGHT.filter(([k]) => ALLOWED[k].includes(biome));
+          if (options.length === 0) continue;
+          const total = options.reduce((acc, [, w]) => acc + w, 0);
+          let roll = randomAt(seed, cx, cy, 1930 + attempt) * total;
+          let kind = options[0]?.[0] as SiteKind;
+          for (const [k, w] of options) {
+            roll -= w;
+            if (roll < 0) {
+              kind = k;
+              break;
+            }
+          }
+          if (this.fits(kind, x, y, avoid)) {
+            this.add(kind, x, y);
+            break;
+          }
+        }
+      }
   }
 
   /** Подходит ли место: биом, суша без рек на всей площадке, не рядом с другими. */
@@ -174,14 +251,16 @@ export class SitePlan {
     )
       return false;
     if (Math.hypot(x - avoid.x, y - avoid.y) < r + avoid.r) return false;
-    for (const s of this.sites) if (Math.hypot(s.x - x, s.y - y) < s.r + r + 8) return false;
     const center = this.terrain(x, y);
     if (!biomes.includes(center.biome)) return false;
+    for (const s of this.sites) if (Math.hypot(s.x - x, s.y - y) < s.r + r + 8) return false;
     const step = Math.max(2, Math.ceil(r / 3));
     for (let dy = -r; dy <= r; dy += step)
       for (let dx = -r; dx <= r; dx += step) {
         if (dx * dx + dy * dy > r * r) continue;
         const t = this.terrain(x + dx, y + dy);
+        // Обломки корабля лежат у самой воды: отмель площадка насыпает сама
+        if (kind === 'shipwreck') continue;
         if (t.river !== null || t.h < H.beach) return false;
         if (
           kind === 'village' &&
@@ -393,6 +472,17 @@ export class SitePlan {
     const bx = chunk.cx * CHUNK;
     const by = chunk.cy * CHUNK;
     const inside = (x: number, y: number) => x >= bx && y >= by && x < bx + CHUNK && y < by + CHUNK;
+    const sites = this.sitesInChunk(chunk.cx, chunk.cy);
+    const stamp = (site: Site) => {
+      for (const c of this.layout(site).cells) {
+        if (!inside(c.x, c.y)) continue;
+        const i = (c.y - by) * CHUNK + (c.x - bx);
+        if (c.g !== undefined) chunk.ground[i] = c.g;
+        if (c.o !== undefined) chunk.objects[i] = c.o < 0 ? NO_OBJECT : c.o + 1;
+      }
+    };
+    // Малые места под дорогами: дорога (и сюжетная тропа) через них всегда проходима
+    for (const site of sites) if (MINOR_KINDS.has(site.kind)) stamp(site);
     for (const index of this.edgeChunks.get(chunkKey(chunk.cx, chunk.cy)) ?? [])
       for (const t of this.roadTiles(index)) {
         if (!inside(t.x, t.y)) continue;
@@ -403,13 +493,7 @@ export class SitePlan {
         chunk.ground[i] = wet ? TileId.bridge : TileId.road;
         chunk.objects[i] = NO_OBJECT;
       }
-    for (const site of this.sitesInChunk(chunk.cx, chunk.cy))
-      for (const c of this.layout(site).cells) {
-        if (!inside(c.x, c.y)) continue;
-        const i = (c.y - by) * CHUNK + (c.x - bx);
-        if (c.g !== undefined) chunk.ground[i] = c.g;
-        if (c.o !== undefined) chunk.objects[i] = c.o < 0 ? NO_OBJECT : c.o + 1;
-      }
+    for (const site of sites) if (!MINOR_KINDS.has(site.kind)) stamp(site);
   }
 }
 

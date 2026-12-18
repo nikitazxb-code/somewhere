@@ -9,6 +9,8 @@ export class ChunkStore {
   private cache = new Map<number, ChunkData>();
   /** Новый чанк сгенерирован (карта мира собирает по нему сводку). */
   onGenerated: ((c: ChunkData) => void) | null = null;
+  /** Изменения мира поверх свежего чанка (собранные ягоды, руда). */
+  patch: ((c: ChunkData) => void) | null = null;
 
   constructor(
     readonly gen: WorldGen,
@@ -34,6 +36,7 @@ export class ChunkStore {
       return hit;
     }
     const data = this.gen.generateChunk(cx, cy);
+    this.patch?.(data);
     this.cache.set(key, data);
     this.onGenerated?.(data);
     while (this.cache.size > this.capacity) {
@@ -57,6 +60,15 @@ export class ChunkStore {
     const c = this.get(tileToChunk(tx), tileToChunk(ty));
     const o = c.objects[(ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK)] as number;
     return o === NO_OBJECT ? -1 : o - 1;
+  }
+
+  /** Заменить объект в чанке, если он в памяти (-1 — убрать). */
+  setObject(tx: number, ty: number, id: number): void {
+    const cx = tileToChunk(tx);
+    const cy = tileToChunk(ty);
+    const c = this.cache.get(chunkKey(cx, cy));
+    if (!c) return;
+    c.objects[(ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK)] = id < 0 ? NO_OBJECT : id + 1;
   }
 
   /** Биом в тайле; вне мира — глубокая вода (0). */

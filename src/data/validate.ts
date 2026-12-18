@@ -2,6 +2,7 @@ import { PALETTE, type PaletteKey } from '../art/palette';
 import { Biome } from '../world/biomes';
 import {
   ARMOR_SLOTS,
+  BUFF_STATS,
   ITEM_KINDS,
   ITEM_SHAPES,
   MATERIALS,
@@ -155,7 +156,19 @@ export function parseItems(raw: unknown): Map<string, ItemDef> {
     };
     if (kind === 'weapon') item.weapon = parseWeapon(o.weapon, `${p}.weapon`);
     if (kind === 'armor') item.armor = parseArmor(o.armor, `${p}.armor`);
-    if (kind === 'consumable') item.use = { heal: int(obj(o.use, `${p}.use`).heal, `${p}.use.heal`, 0) };
+    if (kind === 'consumable') {
+      const u = obj(o.use, `${p}.use`);
+      item.use = { heal: u.heal === undefined ? 0 : int(u.heal, `${p}.use.heal`, 0) };
+      if (u.buff !== undefined) {
+        const b = obj(u.buff, `${p}.use.buff`);
+        item.use.buff = {
+          stat: oneOf(b.stat, BUFF_STATS, `${p}.use.buff.stat`),
+          amount: num(b.amount, `${p}.use.buff.amount`, 1),
+          duration: num(b.duration, `${p}.use.buff.duration`, 1, 600),
+        };
+      }
+      if (item.use.heal <= 0 && !item.use.buff) fail(`${p}.use`, 'нужно лечение или усиление');
+    }
     if ((kind === 'weapon' || kind === 'armor') && item.stack !== 1)
       fail(`${p}.stack`, 'снаряжение не стакается');
     out.set(id, item);

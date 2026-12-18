@@ -89,7 +89,7 @@ describe('генерация мира', () => {
     }
   });
 
-  it('объекты не ставятся на воду', () => {
+  it('на воду ставятся только кувшинки', () => {
     const g = new WorldGen(42);
     for (let cy = 60; cy < 68; cy++)
       for (let cx = 60; cx < 68; cx++) {
@@ -97,7 +97,7 @@ describe('генерация мира', () => {
         for (let i = 0; i < CHUNK * CHUNK; i++) {
           const gr = c.ground[i] as number;
           if (gr === TileId.water || gr === TileId.deepWater || gr === TileId.bogWater)
-            expect(c.objects[i]).toBe(NO_OBJECT);
+            expect([NO_OBJECT, TileId.lily + 1]).toContain(c.objects[i]);
         }
       }
   });

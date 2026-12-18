@@ -35,13 +35,30 @@ export const ITEM_SHAPES = [
   'letter',
   'ring',
   'shard',
+  'hammer',
+  'pickaxe',
+  'scythe',
+  'hat',
+  'apple',
+  'berries',
+  'cheese',
+  'mushroom',
+  'fish',
+  'pie',
+  'gem',
+  'coin',
+  'idol',
+  'silk',
+  'claw',
+  'shell',
+  'pearl',
 ] as const;
 export type ItemShape = (typeof ITEM_SHAPES)[number];
 
 export const WEAPON_TYPES = ['melee', 'ranged', 'magic'] as const;
 export type WeaponType = (typeof WEAPON_TYPES)[number];
 
-export const PROJECTILE_KINDS = ['arrow', 'fireball', 'spit'] as const;
+export const PROJECTILE_KINDS = ['arrow', 'fireball', 'spit', 'frost'] as const;
 export type ProjectileKind = (typeof PROJECTILE_KINDS)[number];
 
 export const ARMOR_SLOTS = ['head', 'chest', 'feet', 'shield'] as const;
@@ -80,7 +97,23 @@ export interface ItemDef {
   icon: { shape: ItemShape; colors: [PaletteKey, PaletteKey, PaletteKey] };
   weapon?: WeaponStats;
   armor?: ArmorStats;
-  use?: { heal: number };
+  use?: ItemUse;
+}
+
+/** Стат временного усиления от эликсира. */
+export const BUFF_STATS = ['damage', 'armor', 'speedPct'] as const;
+export type BuffStat = (typeof BUFF_STATS)[number];
+
+export interface BuffDef {
+  stat: BuffStat;
+  amount: number;
+  /** Длительность, с. */
+  duration: number;
+}
+
+export interface ItemUse {
+  heal: number;
+  buff?: BuffDef;
 }
 
 export const MOB_SHAPES = ['beast', 'humanoid', 'spider', 'blob', 'toad', 'bat', 'treant', 'wraith'] as const;

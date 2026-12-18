@@ -82,10 +82,13 @@ export function itemLines(
     };
     lines.push(diffLine('info.defense', a.defense, cur));
   } else if (def.use) {
-    lines.push({
-      text: t('info.heal', { n: Math.round(def.use.heal * hero.pctMul('healPct')) }),
-      tone: 'normal',
-    });
+    if (def.use.heal > 0)
+      lines.push({
+        text: t('info.heal', { n: Math.round(def.use.heal * hero.pctMul('healPct')) }),
+        tone: 'normal',
+      });
+    const b = def.use.buff;
+    if (b) lines.push({ text: t(`info.buff.${b.stat}`, { n: b.amount, s: b.duration }), tone: 'good' });
   } else if (def.kind === 'quest') {
     lines[0] = { text: t('type.quest'), tone: 'dim' };
   } else {

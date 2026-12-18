@@ -585,6 +585,735 @@
         "shape": "shard",
         "colors": ["shardSwamp", "white", "drownedDark"]
       }
+    },
+    {
+      "id": "club_wood",
+      "kind": "weapon",
+      "rarity": "common",
+      "value": 5,
+      "stack": 1,
+      "icon": {
+        "shape": "mace",
+        "colors": ["bark", "barkDark", "bark"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 8,
+        "range": 18,
+        "cooldown": 0.45,
+        "arc": 100
+      }
+    },
+    {
+      "id": "dagger_steel",
+      "kind": "weapon",
+      "rarity": "uncommon",
+      "value": 35,
+      "stack": 1,
+      "icon": {
+        "shape": "dagger",
+        "colors": ["steel", "metal", "leather"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 10,
+        "range": 16,
+        "cooldown": 0.22,
+        "arc": 90
+      }
+    },
+    {
+      "id": "pickaxe",
+      "kind": "weapon",
+      "rarity": "uncommon",
+      "value": 22,
+      "stack": 1,
+      "icon": {
+        "shape": "pickaxe",
+        "colors": ["metal", "metalDark", "bark"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 12,
+        "range": 19,
+        "cooldown": 0.5,
+        "arc": 90
+      }
+    },
+    {
+      "id": "rapier",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 85,
+      "stack": 1,
+      "icon": {
+        "shape": "sword",
+        "colors": ["white", "steel", "gold"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 12,
+        "range": 25,
+        "cooldown": 0.26,
+        "arc": 60
+      }
+    },
+    {
+      "id": "axe_battle",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 90,
+      "stack": 1,
+      "icon": {
+        "shape": "axe",
+        "colors": ["steel", "metal", "leatherDark"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 20,
+        "range": 20,
+        "cooldown": 0.6,
+        "arc": 115
+      }
+    },
+    {
+      "id": "hammer_war",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 95,
+      "stack": 1,
+      "icon": {
+        "shape": "hammer",
+        "colors": ["metal", "metalDark", "bark"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 25,
+        "range": 19,
+        "cooldown": 0.85,
+        "arc": 130
+      }
+    },
+    {
+      "id": "halberd",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 90,
+      "stack": 1,
+      "icon": {
+        "shape": "spear",
+        "colors": ["steel", "metal", "barkDark"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 17,
+        "range": 33,
+        "cooldown": 0.55,
+        "arc": 50
+      }
+    },
+    {
+      "id": "scythe",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 110,
+      "stack": 1,
+      "icon": {
+        "shape": "scythe",
+        "colors": ["ghost", "metalDark", "barkDark"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 19,
+        "range": 27,
+        "cooldown": 0.5,
+        "arc": 140
+      }
+    },
+    {
+      "id": "bow_hunter",
+      "kind": "weapon",
+      "rarity": "uncommon",
+      "value": 40,
+      "stack": 1,
+      "icon": {
+        "shape": "bow",
+        "colors": ["leather", "leatherDark", "white"]
+      },
+      "weapon": {
+        "type": "ranged",
+        "damage": 11,
+        "range": 165,
+        "cooldown": 0.55,
+        "arc": 0,
+        "projectile": "arrow",
+        "projectileSpeed": 230,
+        "ammo": "arrows"
+      }
+    },
+    {
+      "id": "longbow",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 85,
+      "stack": 1,
+      "icon": {
+        "shape": "bow",
+        "colors": ["woodLight", "wood", "white"]
+      },
+      "weapon": {
+        "type": "ranged",
+        "damage": 15,
+        "range": 200,
+        "cooldown": 0.7,
+        "arc": 0,
+        "projectile": "arrow",
+        "projectileSpeed": 260,
+        "ammo": "arrows"
+      }
+    },
+    {
+      "id": "staff_frost",
+      "kind": "weapon",
+      "rarity": "rare",
+      "value": 95,
+      "stack": 1,
+      "icon": {
+        "shape": "staff",
+        "colors": ["crystalDark", "barkDark", "crystal"]
+      },
+      "weapon": {
+        "type": "magic",
+        "damage": 15,
+        "range": 150,
+        "cooldown": 0.65,
+        "arc": 0,
+        "projectile": "frost",
+        "projectileSpeed": 200
+      }
+    },
+    {
+      "id": "sword_runic",
+      "kind": "weapon",
+      "rarity": "legendary",
+      "value": 320,
+      "stack": 1,
+      "icon": {
+        "shape": "sword",
+        "colors": ["crystal", "steel", "nullGlow"]
+      },
+      "weapon": {
+        "type": "melee",
+        "damage": 24,
+        "range": 23,
+        "cooldown": 0.3,
+        "arc": 120
+      }
+    },
+    {
+      "id": "staff_ancient",
+      "kind": "weapon",
+      "rarity": "legendary",
+      "value": 350,
+      "stack": 1,
+      "icon": {
+        "shape": "staff",
+        "colors": ["nullMid", "nullDark", "nullGlow"]
+      },
+      "weapon": {
+        "type": "magic",
+        "damage": 22,
+        "range": 170,
+        "cooldown": 0.6,
+        "arc": 0,
+        "projectile": "fireball",
+        "projectileSpeed": 190
+      }
+    },
+    {
+      "id": "hood_ranger",
+      "kind": "armor",
+      "rarity": "uncommon",
+      "value": 22,
+      "stack": 1,
+      "icon": {
+        "shape": "helmet",
+        "colors": ["leaf", "leafDark", "leather"]
+      },
+      "armor": {
+        "slot": "head",
+        "material": "leather",
+        "defense": 2
+      }
+    },
+    {
+      "id": "hat_wizard",
+      "kind": "armor",
+      "rarity": "uncommon",
+      "value": 28,
+      "stack": 1,
+      "icon": {
+        "shape": "hat",
+        "colors": ["robe", "robeDark", "gold"]
+      },
+      "armor": {
+        "slot": "head",
+        "material": "cloth",
+        "defense": 2
+      }
+    },
+    {
+      "id": "helm_horned",
+      "kind": "armor",
+      "rarity": "rare",
+      "value": 65,
+      "stack": 1,
+      "icon": {
+        "shape": "helmet",
+        "colors": ["metal", "metalDark", "bone"]
+      },
+      "armor": {
+        "slot": "head",
+        "material": "iron",
+        "defense": 4
+      }
+    },
+    {
+      "id": "helm_runic",
+      "kind": "armor",
+      "rarity": "legendary",
+      "value": 240,
+      "stack": 1,
+      "icon": {
+        "shape": "helmet",
+        "colors": ["crystal", "steel", "nullGlow"]
+      },
+      "armor": {
+        "slot": "head",
+        "material": "steel",
+        "defense": 6
+      }
+    },
+    {
+      "id": "robe_mage",
+      "kind": "armor",
+      "rarity": "uncommon",
+      "value": 30,
+      "stack": 1,
+      "icon": {
+        "shape": "chest",
+        "colors": ["robe", "robeDark", "gold"]
+      },
+      "armor": {
+        "slot": "chest",
+        "material": "cloth",
+        "defense": 2
+      }
+    },
+    {
+      "id": "cloak_fur",
+      "kind": "armor",
+      "rarity": "uncommon",
+      "value": 40,
+      "stack": 1,
+      "icon": {
+        "shape": "chest",
+        "colors": ["fur", "furDark", "leather"]
+      },
+      "armor": {
+        "slot": "chest",
+        "material": "leather",
+        "defense": 4
+      }
+    },
+    {
+      "id": "plate_runic",
+      "kind": "armor",
+      "rarity": "legendary",
+      "value": 300,
+      "stack": 1,
+      "icon": {
+        "shape": "chest",
+        "colors": ["crystal", "steel", "nullGlow"]
+      },
+      "armor": {
+        "slot": "chest",
+        "material": "steel",
+        "defense": 9
+      }
+    },
+    {
+      "id": "boots_fur",
+      "kind": "armor",
+      "rarity": "uncommon",
+      "value": 22,
+      "stack": 1,
+      "icon": {
+        "shape": "boots",
+        "colors": ["fur", "furDark", "leather"]
+      },
+      "armor": {
+        "slot": "feet",
+        "material": "leather",
+        "defense": 2
+      }
+    },
+    {
+      "id": "boots_steel",
+      "kind": "armor",
+      "rarity": "rare",
+      "value": 60,
+      "stack": 1,
+      "icon": {
+        "shape": "boots",
+        "colors": ["steel", "metal", "gold"]
+      },
+      "armor": {
+        "slot": "feet",
+        "material": "steel",
+        "defense": 3
+      }
+    },
+    {
+      "id": "shield_buckler",
+      "kind": "armor",
+      "rarity": "uncommon",
+      "value": 24,
+      "stack": 1,
+      "icon": {
+        "shape": "shield",
+        "colors": ["leather", "leatherDark", "metal"]
+      },
+      "armor": {
+        "slot": "shield",
+        "material": "leather",
+        "defense": 3
+      }
+    },
+    {
+      "id": "shield_tower",
+      "kind": "armor",
+      "rarity": "rare",
+      "value": 90,
+      "stack": 1,
+      "icon": {
+        "shape": "shield",
+        "colors": ["steel", "metal", "roof"]
+      },
+      "armor": {
+        "slot": "shield",
+        "material": "steel",
+        "defense": 6
+      }
+    },
+    {
+      "id": "apple",
+      "kind": "consumable",
+      "rarity": "common",
+      "value": 2,
+      "stack": 20,
+      "icon": {
+        "shape": "apple",
+        "colors": ["flowerRed", "roofDark", "leaf"]
+      },
+      "use": {
+        "heal": 10
+      }
+    },
+    {
+      "id": "berries",
+      "kind": "consumable",
+      "rarity": "common",
+      "value": 1,
+      "stack": 20,
+      "icon": {
+        "shape": "berries",
+        "colors": ["berry", "berryLight", "leafDark"]
+      },
+      "use": {
+        "heal": 8
+      }
+    },
+    {
+      "id": "mushroom",
+      "kind": "consumable",
+      "rarity": "common",
+      "value": 2,
+      "stack": 20,
+      "icon": {
+        "shape": "mushroom",
+        "colors": ["flowerRed", "white", "apron"]
+      },
+      "use": {
+        "heal": 12
+      }
+    },
+    {
+      "id": "cheese",
+      "kind": "consumable",
+      "rarity": "common",
+      "value": 5,
+      "stack": 20,
+      "icon": {
+        "shape": "cheese",
+        "colors": ["cheese", "cropDark", "cropDark"]
+      },
+      "use": {
+        "heal": 25
+      }
+    },
+    {
+      "id": "fish_dried",
+      "kind": "consumable",
+      "rarity": "common",
+      "value": 4,
+      "stack": 20,
+      "icon": {
+        "shape": "fish",
+        "colors": ["fish", "fishDark", "white"]
+      },
+      "use": {
+        "heal": 20
+      }
+    },
+    {
+      "id": "pie",
+      "kind": "consumable",
+      "rarity": "uncommon",
+      "value": 10,
+      "stack": 10,
+      "icon": {
+        "shape": "pie",
+        "colors": ["bread", "cropDark", "berry"]
+      },
+      "use": {
+        "heal": 45
+      }
+    },
+    {
+      "id": "potion_great",
+      "kind": "consumable",
+      "rarity": "rare",
+      "value": 45,
+      "stack": 10,
+      "icon": {
+        "shape": "potion",
+        "colors": ["amethyst", "glass", "gold"]
+      },
+      "use": {
+        "heal": 150
+      }
+    },
+    {
+      "id": "elixir_strength",
+      "kind": "consumable",
+      "rarity": "uncommon",
+      "value": 30,
+      "stack": 10,
+      "icon": {
+        "shape": "potion",
+        "colors": ["fire", "glass", "metal"]
+      },
+      "use": {
+        "heal": 0,
+        "buff": {
+          "stat": "damage",
+          "amount": 6,
+          "duration": 60
+        }
+      }
+    },
+    {
+      "id": "elixir_stone",
+      "kind": "consumable",
+      "rarity": "uncommon",
+      "value": 30,
+      "stack": 10,
+      "icon": {
+        "shape": "potion",
+        "colors": ["stone", "glass", "metal"]
+      },
+      "use": {
+        "heal": 0,
+        "buff": {
+          "stat": "armor",
+          "amount": 5,
+          "duration": 60
+        }
+      }
+    },
+    {
+      "id": "elixir_swift",
+      "kind": "consumable",
+      "rarity": "uncommon",
+      "value": 25,
+      "stack": 10,
+      "icon": {
+        "shape": "potion",
+        "colors": ["potionGreen", "glass", "leaf"]
+      },
+      "use": {
+        "heal": 0,
+        "buff": {
+          "stat": "speedPct",
+          "amount": 30,
+          "duration": 60
+        }
+      }
+    },
+    {
+      "id": "gem_ruby",
+      "kind": "resource",
+      "rarity": "rare",
+      "value": 40,
+      "stack": 50,
+      "icon": {
+        "shape": "gem",
+        "colors": ["ruby", "roofDark", "white"]
+      }
+    },
+    {
+      "id": "gem_sapphire",
+      "kind": "resource",
+      "rarity": "rare",
+      "value": 45,
+      "stack": 50,
+      "icon": {
+        "shape": "gem",
+        "colors": ["sapphire", "waterDeep", "white"]
+      }
+    },
+    {
+      "id": "gem_emerald",
+      "kind": "resource",
+      "rarity": "rare",
+      "value": 50,
+      "stack": 50,
+      "icon": {
+        "shape": "gem",
+        "colors": ["emerald", "leafDark", "white"]
+      }
+    },
+    {
+      "id": "gem_amethyst",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 30,
+      "stack": 50,
+      "icon": {
+        "shape": "gem",
+        "colors": ["amethyst", "robeDark", "white"]
+      }
+    },
+    {
+      "id": "crystal_shard",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 15,
+      "stack": 50,
+      "icon": {
+        "shape": "gem",
+        "colors": ["crystal", "crystalDark", "white"]
+      }
+    },
+    {
+      "id": "gold_nugget",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 20,
+      "stack": 50,
+      "icon": {
+        "shape": "lump",
+        "colors": ["gold", "goldDark", "fireLight"]
+      }
+    },
+    {
+      "id": "pearl",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 25,
+      "stack": 50,
+      "icon": {
+        "shape": "pearl",
+        "colors": ["white", "stoneLight", "white"]
+      }
+    },
+    {
+      "id": "ancient_coin",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 15,
+      "stack": 99,
+      "icon": {
+        "shape": "coin",
+        "colors": ["gold", "goldDark", "white"]
+      }
+    },
+    {
+      "id": "idol_gold",
+      "kind": "resource",
+      "rarity": "rare",
+      "value": 90,
+      "stack": 10,
+      "icon": {
+        "shape": "idol",
+        "colors": ["gold", "goldDark", "ruby"]
+      }
+    },
+    {
+      "id": "silk",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 8,
+      "stack": 50,
+      "icon": {
+        "shape": "silk",
+        "colors": ["white", "stoneLight", "barkDark"]
+      }
+    },
+    {
+      "id": "fang",
+      "kind": "resource",
+      "rarity": "common",
+      "value": 3,
+      "stack": 50,
+      "icon": {
+        "shape": "claw",
+        "colors": ["bone", "boneDark", "furDark"]
+      }
+    },
+    {
+      "id": "ectoplasm",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 10,
+      "stack": 50,
+      "icon": {
+        "shape": "lump",
+        "colors": ["ghost", "ghostDark", "white"]
+      }
+    },
+    {
+      "id": "shell",
+      "kind": "resource",
+      "rarity": "common",
+      "value": 4,
+      "stack": 50,
+      "icon": {
+        "shape": "shell",
+        "colors": ["crab", "crabDark", "white"]
+      }
+    },
+    {
+      "id": "pelt_bear",
+      "kind": "resource",
+      "rarity": "uncommon",
+      "value": 18,
+      "stack": 20,
+      "icon": {
+        "shape": "hide",
+        "colors": ["bear", "bearDark", "fur"]
+      }
     }
   ]
 }

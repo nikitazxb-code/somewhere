@@ -1,5 +1,5 @@
 import { GAME_DATA } from '../data/gameData';
-import type { ArmorSlot, ItemDef, PerkDef, PerkStat, WeaponStats } from '../data/types';
+import type { ArmorSlot, BuffStat, ItemDef, PerkDef, PerkStat, WeaponStats } from '../data/types';
 import { Emitter } from '../platform/Emitter';
 import type { RandomFn } from './combat';
 import { levelBonus } from './combat';
@@ -13,6 +13,15 @@ export const STAMINA_REGEN = 30;
 export const DODGE_STAMINA = 30;
 
 export type UseResult = 'ok' | 'full' | 'none';
+
+/** Действующее усиление от эликсира (не сохраняется: живёт минуту). */
+export interface ActiveBuff {
+  item: string;
+  stat: BuffStat;
+  amount: number;
+  /** Осталось, с. */
+  left: number;
+}
 
 /** Статы героя, кошелёк, сумка, уровень и перки. Без Phaser: сериализуется на этапе 7. */
 export class HeroState {
@@ -32,6 +41,8 @@ export class HeroState {
   pendingPerks = 0;
   /** Текущее предложение перков: не меняется, пока игрок не выберет. */
   perkOffer: string[] = [];
+  /** Действующие усиления (по одному на стат). */
+  readonly buffs: ActiveBuff[] = [];
   /** Любое изменение, которое видно в интерфейсе. */
   readonly changed = new Emitter<void>();
   /** Новый уровень (номер уровня). */
@@ -57,16 +68,38 @@ export class HeroState {
     return perkTotal(stat, this.perks, this.perkDefs);
   }
 
-  /** Сумма защиты надетой брони и перков. */
+  /** Сумма действующих усилений стата. */
+  buff(stat: BuffStat): number {
+    let sum = 0;
+    for (const b of this.buffs) if (b.stat === stat) sum += b.amount;
+    return sum;
+  }
+
+  /** Отсчёт усилений; возвращает id эликсиров, чьё действие закончилось. */
+  tickBuffs(dt: number): string[] {
+    const ended: string[] = [];
+    for (let i = this.buffs.length - 1; i >= 0; i--) {
+      const b = this.buffs[i] as ActiveBuff;
+      b.left -= dt;
+      if (b.left <= 0) {
+        ended.push(b.item);
+        this.buffs.splice(i, 1);
+      }
+    }
+    if (ended.length) this.changed.emit();
+    return ended;
+  }
+
+  /** Сумма защиты надетой брони, перков и усилений. */
   armorValue(): number {
-    let sum = this.perk('armor');
+    let sum = this.perk('armor') + this.buff('armor');
     for (const id of Object.values(this.equipped)) sum += (id && this.items.get(id)?.armor?.defense) || 0;
     return sum;
   }
 
   /** Прибавка к урону оружия: уровень и перки. */
   damageBonus(): number {
-    return levelBonus(this.level) + this.perk('damage');
+    return levelBonus(this.level) + this.perk('damage') + this.buff('damage');
   }
 
   /** Урон текущего оружия с бонусами (без разброса). */
@@ -80,7 +113,7 @@ export class HeroState {
   }
 
   speedMul(): number {
-    return 1 + this.perk('speedPct') / 100;
+    return 1 + (this.perk('speedPct') + this.buff('speedPct')) / 100;
   }
 
   /** Множитель для процентных перков (золото, опыт, лечение). */
@@ -182,8 +215,20 @@ export class HeroState {
 
   /** Съесть или выпить расходник. */
   useItem(id: string): UseResult {
-    const heal = this.items.get(id)?.use?.heal ?? 0;
-    if (heal <= 0 || this.count(id) < 1) return 'none';
+    const use = this.items.get(id)?.use;
+    if (!use || this.count(id) < 1) return 'none';
+    const b = use.buff;
+    if (b) {
+      // Повторный эликсир того же стата обновляет время, а не складывается
+      const same = this.buffs.findIndex((x) => x.stat === b.stat);
+      if (same >= 0) this.buffs.splice(same, 1);
+      this.buffs.push({ item: id, stat: b.stat, amount: b.amount, left: b.duration });
+      this.removeItem(id);
+      if (use.heal > 0) this.heal(Math.round(use.heal * this.pctMul('healPct')));
+      return 'ok';
+    }
+    const heal = use.heal;
+    if (heal <= 0) return 'none';
     if (this.hp >= this.maxHp) return 'full';
     this.removeItem(id);
     this.heal(Math.round(heal * this.pctMul('healPct')));
@@ -234,6 +279,12 @@ export class HeroState {
     delete this.equipped[slot];
     this.addItem(id);
     return true;
+  }
+
+  /** Снять все усиления (смерть). */
+  clearBuffs(): void {
+    this.buffs.length = 0;
+    this.changed.emit();
   }
 
   /** Полное восстановление (костёр, возрождение). */

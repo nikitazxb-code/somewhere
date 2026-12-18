@@ -27,7 +27,8 @@ const HOMEWARD_TIME = 14;
 export interface SiteHooks {
   talk(npc: Npc, site: Site): void;
   enterDungeon(site: Site): void;
-  bless(): void;
+  /** Полное восстановление (святилище, родник) с сообщением. */
+  bless(toast: string): void;
   /** Охрана лагеря или руин: стая у точки (mob null — по биому). */
   spawnGuards(mob: string | null, x: number, y: number, tag: string): void;
   enterVillage(site: Site): void;
@@ -84,7 +85,8 @@ export class SiteManager {
     this.villagers = [...GAME_DATA.npcs.values()].filter((n) => n.role === 'villager');
   }
 
-  private npcFor(role: string, n: number, site: Site): NpcDef | undefined {
+  private npcFor(role: string, n: number, site: Site, id?: string): NpcDef | undefined {
+    if (id) return GAME_DATA.npcs.get(id);
     if (role !== 'villager') return [...GAME_DATA.npcs.values()].find((d) => d.role === role);
     return this.villagers[(hashCoords(this.seed, site.id, n, 0x11) >>> 0) % this.villagers.length];
   }
@@ -147,7 +149,7 @@ export class SiteManager {
       homeward: new Map(),
     };
     for (const n of layout.npcs) {
-      const def = this.npcFor(n.role, n.n, site);
+      const def = this.npcFor(n.role, n.n, site, n.id);
       if (!def) continue;
       const roam = n.role === 'villager' ? VILLAGER_ROAM * TILE : n.role === 'elder' ? 2 * TILE : 0;
       const home = n.role === 'villager' ? { x: (site.x + 0.5) * TILE, y: (site.y + 0.5) * TILE } : undefined;
@@ -313,6 +315,15 @@ export class SiteManager {
           hint: 'hint.monolith',
           act: () => this.hooks.monolith(),
         });
+      const sp = a.layout.spring;
+      if (sp)
+        out.push({
+          x: (sp.x + 0.5) * TILE,
+          y: (sp.y + 0.5) * TILE,
+          reach: 24,
+          hint: 'hint.spring',
+          act: () => this.hooks.bless('toast.spring'),
+        });
       const s = a.layout.shrine;
       if (s)
         out.push({
@@ -320,7 +331,7 @@ export class SiteManager {
           y: (s.y + 0.5) * TILE,
           reach: 22,
           hint: 'hint.shrine',
-          act: () => this.hooks.bless(),
+          act: () => this.hooks.bless('toast.blessed'),
         });
     }
     return out;

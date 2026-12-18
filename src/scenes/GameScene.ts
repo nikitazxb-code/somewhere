@@ -35,9 +35,10 @@ import { Explored } from '../world/Explored';
 import { mix32, Rng } from '../world/rng';
 import { WorldGen } from '../world/WorldGen';
 import type { TileWorld } from '../world/TileWorld';
-import { ARENA_BOSS, type Site } from '../world/siteLayout';
+import { ARENA_BOSS, QUEST_KINDS, type Site, type SiteKind } from '../world/siteLayout';
 import { Chests } from '../systems/Chests';
 import { Dungeons } from '../systems/Dungeons';
+import { Harvest } from '../systems/Harvest';
 import { nearestInteractable, type Interactable } from '../systems/interact';
 import { SiteManager, villageName } from '../systems/SiteManager';
 import { buy, sell, stockFor } from '../systems/trade';
@@ -105,6 +106,8 @@ export interface WorldInfo {
 }
 
 /** Игровой мир: чанки, герой, мобы, камера. Интерфейс живёт в UIScene. */
+const QUEST_KIND_SET: ReadonlySet<SiteKind> = new Set(QUEST_KINDS);
+
 export class GameScene extends Phaser.Scene {
   private ctx!: GameContext;
   private player!: Player;
@@ -128,6 +131,7 @@ export class GameScene extends Phaser.Scene {
   /** Метки игрока на карте поверхности (меняются на месте: на массив ссылаются карта и мини-карта). */
   readonly pins: MapPin[] = [];
   private chests!: Chests;
+  private harvest!: Harvest;
   private sites!: SiteManager;
   private dungeons!: Dungeons;
   /** Туман поверхности (пока герой в подземелье). */
@@ -156,6 +160,22 @@ export class GameScene extends Phaser.Scene {
     this.surfaceExplored = new Explored();
     this.world = { gen, store, tiles: store, explored: this.surfaceExplored, playerTile: { ...gen.spawn } };
     this.view = new WorldView(this, store);
+    this.harvest = new Harvest(
+      {
+        objectAt: (x, y) => store.objectAt(x, y),
+        setObject: (x, y, id) => {
+          store.setObject(x, y, id);
+          this.view.setObject(x, y, id);
+        },
+      },
+      () => this.gameTime,
+      (table, x, y) => {
+        this.effects.puff(x, y, 0.6);
+        this.ctx.audio.play('chest');
+        this.combat.dropLoot(table, x, y);
+      },
+    );
+    store.patch = (c) => this.harvest.patch(c);
     this.hero = new HeroState();
     // Случайность боя и спавна: не влияет на мир, но тоже без Math.random
     this.rng = new Rng(mix32(this.ctx.seed ^ Math.floor(performance.now() * 1000)));
@@ -181,6 +201,7 @@ export class GameScene extends Phaser.Scene {
       applyChanges(this.changes, saved.chests, saved.bosses, saved.villages);
       applyQuests(this.quests, saved.main, saved.shards, saved.side, saved.tracked);
       applyExplored(this.surfaceExplored, saved.explored);
+      this.harvest.load(saved.harvest);
       this.pins.splice(0, this.pins.length, ...saved.pins.map((p) => ({ ...p })));
       this.respawnPoint = saved.respawn;
       this.gameTime = saved.time;
@@ -253,10 +274,10 @@ export class GameScene extends Phaser.Scene {
     this.sites = new SiteManager(this, gen.sites, this.ctx.seed, this.changes, this.chests, this.rng, {
       talk: (npc, site) => this.talk(npc, site),
       enterDungeon: (site) => this.enterDungeon(site),
-      bless: () => {
+      bless: (toast) => {
         this.hero.restore();
         this.effects.puff(this.player.x, this.player.cy, 1.2);
-        this.notify('toast.blessed');
+        this.notify(toast);
       },
       spawnGuards: (mob, x, y, tag) => this.spawnGuards(mob, x, y, tag),
       enterVillage: (site) => {
@@ -425,6 +446,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(deltaMs, 100) / 1000;
     const input = this.ctx.input;
     this.gameTime += dt;
+    if (!this.dungeons.current) this.harvest.update(dt);
     this.mobs.danger = this.dungeons.current ? 1 : spawnMultiplier(this.hour);
     this.ctx.audio.setTrack(
       this.bossFight.active
@@ -485,6 +507,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.hero.regen(dt);
+    for (const id of this.hero.tickBuffs(dt)) this.notify('toast.buffEnd', { name: `item.${id}` });
     this.player.moveMul = this.hero.speedMul();
     const vel = this.player.tick(dt, move);
     if (!dead) {
@@ -597,7 +620,9 @@ export class GameScene extends Phaser.Scene {
     const r = this.hero.useItem(id);
     if (r === 'ok') {
       this.ctx.audio.play('heal');
-      this.notify('toast.used', { name: `item.${id}` });
+      const buff = GAME_DATA.items.get(id)?.use?.buff;
+      if (buff) this.notify('toast.buff', { name: `item.${id}`, n: buff.duration });
+      else this.notify('toast.used', { name: `item.${id}` });
     } else if (r === 'full') this.notify('toast.hpFull');
   }
 
@@ -625,7 +650,13 @@ export class GameScene extends Phaser.Scene {
       params: { name: 'npc.mentor' },
       act: () => this.talk(this.mentor, null),
     };
-    return [mentor, fire, ...this.sites.interactables(), ...this.chests.interactables()];
+    return [
+      mentor,
+      fire,
+      ...this.sites.interactables(),
+      ...this.chests.interactables(),
+      ...this.harvest.interactables(this.player.x, this.player.y),
+    ];
   }
 
   /** Подсказка при подходе к новой цели. */
@@ -700,9 +731,10 @@ export class GameScene extends Phaser.Scene {
     this.sites.breakMonolith();
   }
 
-  /** Товары торговца деревни. */
-  tradeStock(site: Site): string[] {
-    const trader = [...GAME_DATA.npcs.values()].find((n) => n.role === 'trader');
+  /** Товары торговца: свой список у жителя (ведьма) или общий деревенский. */
+  tradeStock(site: Site, npcId: string): string[] {
+    const own = GAME_DATA.npcs.get(npcId);
+    const trader = own?.stock.length ? own : [...GAME_DATA.npcs.values()].find((n) => n.role === 'trader');
     return trader ? stockFor(this.ctx.seed, site.id, trader.stock) : [];
   }
 
@@ -760,6 +792,12 @@ export class GameScene extends Phaser.Scene {
       };
     }
     const plan = this.world.gen.sites;
+    // Открытые места (клады не выдаём)
+    for (const site of plan.sites) {
+      if (site.kind === 'village' || site.kind === 'treasure' || QUEST_KIND_SET.has(site.kind)) continue;
+      if (!this.surfaceExplored.isExplored(site.x, site.y)) continue;
+      markers.push({ x: site.x, y: site.y, kind: site.kind === 'dungeon' ? 'dungeon' : 'poi' });
+    }
     for (const id of this.changes.visitedVillages) {
       const v = plan.sites[id];
       if (v) markers.push({ x: v.x, y: v.y, kind: 'village' });
@@ -844,6 +882,7 @@ export class GameScene extends Phaser.Scene {
       bosses: [...this.changes.defeatedBosses],
       villages: [...this.changes.visitedVillages],
       explored: exploredToSave(this.surfaceExplored),
+      harvest: this.harvest.toSave(),
       pins: this.pins.map((p) => ({ ...p })),
     };
   }
@@ -917,6 +956,7 @@ export class GameScene extends Phaser.Scene {
 
   private onDeath(): void {
     this.bossFight.reset();
+    this.hero.clearBuffs();
     this.walkTarget = null;
     this.engage = null;
     this.time.delayedCall(DEATH_SCREEN_DELAY, () => this.events.emit('player-died'));

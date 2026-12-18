@@ -197,6 +197,18 @@ export class WorldView {
     return map;
   }
 
+  /** Обновить объект в построенном чанке (-1 — убрать). */
+  setObject(tx: number, ty: number, id: number): void {
+    const cx = Math.floor(tx / CHUNK);
+    const cy = Math.floor(ty / CHUNK);
+    const c = this.built.get(chunkKey(cx, cy));
+    if (!c) return;
+    const lx = tx - cx * CHUNK;
+    const ly = ty - cy * CHUNK;
+    if (id < 0) c.map.removeTileAt(lx, ly, true, false, 'o');
+    else c.map.putTileAt(id, lx, ly, false, 'o');
+  }
+
   destroy(): void {
     for (const c of this.built.values()) {
       c.map.destroy();

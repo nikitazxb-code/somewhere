@@ -10,6 +10,8 @@ export interface ChestSpot {
   /** Тайл. */
   x: number;
   y: number;
+  /** dig — зарытый клад (крестик на земле), иначе сундук. */
+  look?: 'dig';
 }
 
 interface Chest extends ChestSpot {
@@ -32,7 +34,12 @@ export class Chests {
     const px = (spot.x + 0.5) * TILE;
     const py = (spot.y + 1) * TILE;
     const sprite = this.scene.add
-      .image(px, py, TEX.chest, this.changes.openedChests.has(spot.id) ? 1 : 0)
+      .image(
+        px,
+        py,
+        spot.look === 'dig' ? TEX.dig : TEX.chest,
+        this.changes.openedChests.has(spot.id) ? 1 : 0,
+      )
       .setOrigin(0.5, 1)
       .setDepth(py);
     this.list.push({ ...spot, sprite });
@@ -54,7 +61,7 @@ export class Chests {
         x: c.sprite.x,
         y: c.sprite.y,
         reach: 22,
-        hint: 'hint.chest',
+        hint: c.look === 'dig' ? 'hint.dig' : 'hint.chest',
         act: () => this.open(c),
       }));
   }

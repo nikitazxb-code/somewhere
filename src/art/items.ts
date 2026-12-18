@@ -184,6 +184,138 @@ export function drawItemIcon(
       p.set(4, 9, b);
       p.set(9, 4, b);
       break;
+    case 'hammer':
+      p.line(2, 11, 7, 6, c);
+      p.line(3, 11, 7, 7, c);
+      p.rect(5, 1, 6, 5, a);
+      p.rect(5, 1, 6, 1, b);
+      p.rect(9, 1, 2, 5, b);
+      break;
+    case 'pickaxe':
+      p.line(2, 11, 8, 3, c);
+      p.line(3, 1, 9, 2, a);
+      p.line(9, 2, 11, 7, a);
+      p.set(3, 2, b);
+      p.set(11, 6, b);
+      break;
+    case 'scythe':
+      p.line(2, 11, 7, 1, c);
+      p.line(7, 1, 11, 3, a);
+      p.line(11, 3, 10, 6, a);
+      p.line(7, 2, 10, 4, b);
+      break;
+    case 'hat':
+      p.line(6, 0, 3, 7, a);
+      p.line(6, 0, 8, 7, a);
+      p.rect(4, 3, 4, 5, a);
+      p.rect(0, 8, 12, 2, a);
+      p.rect(1, 9, 10, 1, b);
+      p.rect(3, 7, 6, 1, c);
+      break;
+    case 'apple':
+      p.circle(6, 7, 4, a);
+      p.circle(4.5, 5.5, 1.2, 'white');
+      p.ellipse(7, 9, 2, 1.5, b);
+      p.line(6, 3, 7, 1, 'bark');
+      p.rect(7, 1, 2, 1, c);
+      break;
+    case 'berries':
+      for (const [x, y] of [
+        [4, 6],
+        [7, 5],
+        [6, 8],
+        [9, 8],
+        [3, 9],
+      ] as const) {
+        p.circle(x, y, 1.6, a);
+        p.set(x - 1, y - 1, b);
+      }
+      p.line(6, 4, 8, 1, c);
+      p.rect(8, 1, 2, 1, c);
+      break;
+    case 'cheese':
+      p.rect(1, 5, 10, 5, a);
+      p.line(1, 5, 9, 2, a);
+      p.rect(3, 3, 6, 2, a);
+      p.rect(1, 9, 10, 1, b);
+      p.set(4, 7, c);
+      p.set(8, 6, c);
+      p.set(6, 8, c);
+      break;
+    case 'mushroom':
+      p.rect(5, 6, 2, 5, c);
+      p.ellipse(6, 5, 5, 3, a);
+      p.set(4, 4, b);
+      p.set(8, 3, b);
+      p.set(7, 5, b);
+      break;
+    case 'fish':
+      p.ellipse(5, 6, 4, 2.5, a);
+      p.rect(2, 7, 6, 1, b);
+      p.line(9, 6, 11, 4, a);
+      p.line(9, 6, 11, 8, a);
+      p.set(3, 5, 'outline');
+      p.set(6, 4, c);
+      break;
+    case 'pie':
+      p.ellipse(6, 7, 5.5, 3.5, a);
+      p.ellipse(6, 6, 4.5, 2.5, b);
+      p.line(3, 6, 9, 6, a);
+      p.set(5, 5, c);
+      p.set(8, 7, c);
+      break;
+    case 'gem':
+      p.rect(3, 4, 6, 4, a);
+      p.line(4, 3, 7, 3, a);
+      p.line(3, 4, 6, 10, a);
+      p.line(8, 4, 6, 10, a);
+      p.rect(5, 7, 2, 2, a);
+      p.line(4, 4, 5, 7, b);
+      p.set(4, 3, c);
+      p.set(5, 4, c);
+      break;
+    case 'coin':
+      p.circle(6, 6, 4, a);
+      p.circle(6, 6, 2.5, b);
+      p.rect(5, 4, 2, 4, a);
+      p.set(4, 3, c);
+      break;
+    case 'idol':
+      p.rect(3, 9, 6, 2, b);
+      p.rect(4, 4, 4, 5, a);
+      p.circle(6, 3, 2, a);
+      p.set(5, 3, c);
+      p.set(7, 3, c);
+      p.rect(2, 5, 2, 1, a);
+      p.rect(8, 5, 2, 1, a);
+      break;
+    case 'silk':
+      p.rect(3, 2, 6, 2, c);
+      p.rect(3, 9, 6, 2, c);
+      p.rect(4, 4, 4, 5, a);
+      p.line(4, 5, 7, 7, b);
+      p.line(4, 7, 7, 5, b);
+      break;
+    case 'claw':
+      p.line(3, 10, 7, 4, a);
+      p.line(4, 10, 8, 4, a);
+      p.line(7, 4, 8, 1, b);
+      p.line(8, 4, 9, 2, a);
+      p.rect(2, 9, 3, 2, c);
+      break;
+    case 'shell':
+      p.ellipse(6, 7, 5, 4, a);
+      p.rect(4, 10, 4, 1, b);
+      p.line(6, 4, 6, 10, b);
+      p.line(3, 5, 5, 10, b);
+      p.line(9, 5, 7, 10, b);
+      p.set(5, 4, c);
+      break;
+    case 'pearl':
+      p.ellipse(6, 8, 4.5, 2.5, b);
+      p.circle(6, 6, 2.5, a);
+      p.set(5, 5, c);
+      break;
   }
   p.outline();
   return p;

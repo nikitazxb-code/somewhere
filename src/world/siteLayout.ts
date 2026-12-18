@@ -13,6 +13,17 @@ export const SITE_KINDS = [
   'boss_wastes',
   'boss_swamp',
   'monolith',
+  // Малые места (второй проход по своей сетке)
+  'farm',
+  'graveyard',
+  'stone_circle',
+  'shipwreck',
+  'witch_hut',
+  'mine',
+  'nest',
+  'oasis',
+  'cabin',
+  'treasure',
 ] as const;
 export type SiteKind = (typeof SITE_KINDS)[number];
 
@@ -28,6 +39,16 @@ export const SITE_RADIUS: Record<SiteKind, number> = {
   boss_wastes: 12,
   boss_swamp: 12,
   monolith: 11,
+  farm: 7,
+  graveyard: 6,
+  stone_circle: 5,
+  shipwreck: 4,
+  witch_hut: 5,
+  mine: 6,
+  nest: 5,
+  oasis: 5,
+  cabin: 5,
+  treasure: 1,
 };
 
 /** Сюжетные площадки: арены боссов с осколками и Монолит. */
@@ -69,15 +90,18 @@ export interface Point {
 
 export interface SiteLayout {
   cells: StampCell[];
-  npcs: (Point & { role: NpcRole; n: number })[];
-  /** Сундуки: id уникален в мире (для сохранения открытых). */
-  chests: (Point & { id: string; table: string })[];
+  /** Жители; id — конкретный житель из data/npcs.json (иначе по роли). */
+  npcs: (Point & { role: NpcRole; n: number; id?: string })[];
+  /** Сундуки: id уникален в мире (для сохранения открытых); look dig — зарытый клад. */
+  chests: (Point & { id: string; table: string; look?: 'dig' })[];
   /** Охрана: моб по биому или конкретный id. */
   guards: (Point & { mob: string | null })[];
   fires: Point[];
   /** Вход в подземелье, святилище, дверь трактира. */
   entrance: Point | null;
   shrine: Point | null;
+  /** Родник: глоток воды лечит. */
+  spring: Point | null;
   inn: Point | null;
   /** Двери жилых домов деревни (ночью жители уходят туда). */
   homes: Point[];
@@ -96,6 +120,7 @@ function emptyLayout(): SiteLayout {
     fires: [],
     entrance: null,
     shrine: null,
+    spring: null,
     inn: null,
     homes: [],
     boss: null,
@@ -131,6 +156,26 @@ export function layoutSite(seed: number, site: Site): SiteLayout {
       return swampTemple(site, rng);
     case 'monolith':
       return monolith(site, rng);
+    case 'farm':
+      return farm(site, rng);
+    case 'graveyard':
+      return graveyard(site, rng);
+    case 'stone_circle':
+      return stoneCircle(site, rng);
+    case 'shipwreck':
+      return shipwreck(site, rng);
+    case 'witch_hut':
+      return witchHut(site, rng);
+    case 'mine':
+      return mine(site, rng);
+    case 'nest':
+      return nest(site, rng);
+    case 'oasis':
+      return oasis(site, rng);
+    case 'cabin':
+      return cabin(site, rng);
+    case 'treasure':
+      return treasure(site, rng);
   }
 }
 
@@ -242,6 +287,8 @@ function village(site: Site, rng: Rng): SiteLayout {
       s.out.fires.push(s.at(door.x - 2, door.y));
     } else {
       s.out.homes.push({ x: site.x + door.x, y: site.y + door.y });
+      // Клумба у крыльца
+      if (rng.next() < 0.6) s.object(x0, y0 + h, TileId.flowerbed);
       if (rng.next() < 0.6)
         s.object(sx > 0 ? x0 + w : x0 - 1, y0 + h - 1, rng.next() < 0.5 ? TileId.barrel : TileId.crate);
     }
@@ -252,12 +299,32 @@ function village(site: Site, rng: Rng): SiteLayout {
       s.out.homes.push({ x: site.x + d.x, y: site.y + d.y });
     }
   });
-  // Огородики с изгородью по углам
+  // Огородики с изгородью по углам: грядки и стог сена
   for (const [sx, sy] of quads) {
     if (rng.next() < 0.5) continue;
     const y = sy * (r - 4);
-    for (let x = 3; x <= 6; x++) s.object(sx * x, y, TileId.fence);
+    for (let x = 3; x <= 6; x++) {
+      s.object(sx * x, y, TileId.fence);
+      s.ground(sx * x, y - sy, TileId.dirt);
+      s.object(sx * x, y - sy, TileId.crops);
+    }
+    if (rng.next() < 0.6) s.object(sx * 7, y, TileId.haystack);
   }
+  // Фонари на углах площади и указатели у въездов
+  for (const [x, y] of [
+    [3, -3],
+    [-3, 3],
+    [3, 3],
+  ] as const)
+    s.object(x, y, TileId.lamppost);
+  const end = r - 2;
+  for (const [x, y] of [
+    [1, end],
+    [1, -end],
+    [end, 1],
+    [-end, 1],
+  ] as const)
+    s.object(x, y, TileId.signpost);
   const villagers = rng.int(3, 5);
   for (let i = 0; i < villagers; i++) {
     const a = rng.next() * Math.PI * 2;
@@ -283,6 +350,9 @@ function camp(site: Site, rng: Rng): SiteLayout {
   for (const [x, y] of tents) s.object(x, y, TileId.tent);
   s.object(-3, 2, TileId.crate);
   s.object(3, 2, TileId.barrel);
+  if (rng.next() < 0.7) s.object(-4, 0, TileId.woodpile);
+  if (rng.next() < 0.6) s.object(4, 0, TileId.hideRack);
+  if (rng.next() < 0.5) s.object(rng.int(-2, 2), 4, TileId.bones);
   s.out.fires.push(s.at(0, 0));
   s.out.chests.push({ ...s.at(0, -2), id: `c${site.id}`, table: 'chest_camp' });
   s.out.guards.push({ ...s.at(0, 2), mob: 'bandit' });
@@ -301,6 +371,8 @@ function ruins(site: Site, rng: Rng): SiteLayout {
       if (corner) s.object(x, y, TileId.pillar);
       else if (rng.next() < 0.6 && !(x === 0 && y === 3)) s.object(x, y, TileId.ruinWall);
     }
+  if (rng.next() < 0.5) s.object(rng.pick([-5, 5]), rng.pick([-5, 5]), TileId.statue);
+  if (rng.next() < 0.6) s.object(rng.int(-2, 2), rng.pick([-2, 2]), TileId.bones);
   s.out.chests.push({ ...s.at(0, 0), id: `c${site.id}`, table: 'chest_ruins' });
   s.out.guards.push({ ...s.at(0, 5), mob: 'skeleton' });
   return s.out;
@@ -430,5 +502,218 @@ function monolith(site: Site, rng: Rng): SiteLayout {
   s.object(-1, -6, TileId.monolithBase);
   s.out.monolith = s.at(0, -5);
   s.out.boss = { ...s.at(0, 0), id: ARENA_BOSS.monolith };
+  return s.out;
+}
+
+/** Разбросать объект по свободным клеткам круга (не трогая уже занятые). */
+function scatter(s: Stamp, rng: Rng, r: number, count: number, o: number, keep: Set<string>): void {
+  for (let i = 0; i < count; i++) {
+    const a = rng.next() * Math.PI * 2;
+    const d = rng.next() * r;
+    const x = Math.round(Math.cos(a) * d);
+    const y = Math.round(Math.sin(a) * d);
+    const key = `${x},${y}`;
+    if (keep.has(key)) continue;
+    keep.add(key);
+    s.object(x, y, o);
+  }
+}
+
+/** Хутор: дом, поле с пугалом за изгородью, стога и кладовая. */
+function farm(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  const door = house(s, -6, -5, 5, 3);
+  s.object(-6, -1, TileId.woodpile);
+  s.object(-2, -1, TileId.barrel);
+  // Поле: грядки на вспаханной земле, изгородь по краю, проход снизу
+  for (let y = -5; y <= 0; y++)
+    for (let x = 1; x <= 6; x++) {
+      const edge = x === 1 || x === 6 || y === -5 || y === 0;
+      s.ground(x, y, TileId.dirt);
+      if (edge) {
+        if (!(y === 0 && (x === 3 || x === 4))) s.object(x, y, TileId.fence);
+      } else s.object(x, y, TileId.crops);
+    }
+  s.object(rng.int(2, 5), rng.int(-4, -1), TileId.scarecrow);
+  for (let i = 0; i < 3; i++) s.object(-5 + i * 2 + rng.int(0, 1), 3 + rng.int(0, 1), TileId.haystack);
+  s.out.chests.push({ ...s.at(door.x + 1, door.y), id: `c${site.id}`, table: 'chest_farm' });
+  return s.out;
+}
+
+/** Кладбище: ограда, ряды надгробий, склеп с призраками. */
+function graveyard(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  for (let y = -5; y <= 5; y++)
+    for (let x = -5; x <= 5; x++) {
+      const edge = Math.abs(x) === 5 || Math.abs(y) === 5;
+      if (edge && !(y === 5 && Math.abs(x) <= 1) && rng.next() < 0.85) s.object(x, y, TileId.fence);
+      else if (!edge && rng.next() < 0.25) s.ground(x, y, TileId.dirt);
+    }
+  // Склеп: каменная стена с дверью
+  for (let x = -2; x <= 2; x++) s.object(x, -4, x === 0 ? TileId.cryptDoor : TileId.towerWall);
+  for (const y of [-1, 2]) for (const x of [-3, -1, 1, 3]) if (rng.next() < 0.8) s.object(x, y, TileId.grave);
+  s.object(rng.pick([-4, 4]), -3, TileId.deadTree);
+  s.object(rng.int(-3, 3), 3 + rng.int(0, 1), TileId.bones);
+  s.out.chests.push({ ...s.at(0, -3), id: `c${site.id}`, table: 'chest_grave' });
+  s.out.guards.push({ ...s.at(0, 0), mob: 'ghost' });
+  return s.out;
+}
+
+/** Каменный круг: менгиры кольцом, алтарь, сундук и культисты. */
+function stoneCircle(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  for (let y = -3; y <= 3; y++)
+    for (let x = -3; x <= 3; x++)
+      if (x * x + y * y <= 9) s.ground(x, y, rng.next() < 0.6 ? TileId.cobble : TileId.rockGround);
+  const n = 8;
+  const turn = rng.next() * 0.4;
+  for (let i = 0; i < n; i++) {
+    const a = ((i + turn) / n) * Math.PI * 2;
+    const x = Math.round(Math.cos(a) * 4);
+    const y = Math.round(Math.sin(a) * 4);
+    // Проход с юга
+    if (y >= 3 && Math.abs(x) <= 1) continue;
+    s.object(x, y, TileId.menhir);
+  }
+  s.object(0, -1, TileId.altar);
+  s.out.chests.push({ ...s.at(0, 1), id: `c${site.id}`, table: 'chest_circle' });
+  s.out.guards.push({ ...s.at(0, 6), mob: 'cultist' });
+  return s.out;
+}
+
+/** Обломки корабля на берегу: корпус, мачта с парусом, сундук и крабы. */
+function shipwreck(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  // Песчаная отмель, чтобы обломки всегда стояли на суше
+  for (let y = -3; y <= 3; y++)
+    for (let x = -4; x <= 4; x++)
+      if ((x * x) / 20 + (y * y) / 10 <= 1) {
+        s.ground(x, y, TileId.sand);
+        s.clear(x, y);
+      }
+  const flip = rng.next() < 0.5 ? 1 : -1;
+  for (let y = -1; y <= 0; y++)
+    for (let x = -3; x <= 2; x++) if (!(x === -3 && y === -1)) s.object(x * flip, y, TileId.hull);
+  s.object(3 * flip, 0, TileId.hull);
+  s.object(-2 * flip, 2, TileId.mast);
+  s.object(3 * flip, -2, TileId.crate);
+  if (rng.next() < 0.6) s.object(-3 * flip, 1, TileId.barrel);
+  s.out.chests.push({ ...s.at(1 * flip, 2), id: `c${site.id}`, table: 'chest_wreck' });
+  s.out.guards.push({ ...s.at(0, 3), mob: 'crab' });
+  return s.out;
+}
+
+/** Хижина ведьмы на болоте: домик на мостках, котёл, травы и сама ведьма-торговка. */
+function witchHut(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  for (let y = -4; y <= 4; y++)
+    for (let x = -4; x <= 4; x++) {
+      const d = x * x + y * y;
+      if (d <= 6) s.ground(x, y, TileId.plank);
+      else if (d <= 20) s.ground(x, y, TileId.swampGround);
+    }
+  const door = house(s, -2, -4, 4, 3);
+  s.object(2, 0, TileId.cauldron);
+  s.out.npcs.push({ ...s.at(door.x - 1, door.y + 1), role: 'trader', n: 0, id: 'witch' });
+  const keep = new Set<string>(['0,-1', '-1,0', '0,0', '1,0', '2,0', '-1,-1']);
+  for (let y = -4; y <= -2; y++) for (let x = -2; x <= 1; x++) keep.add(`${x},${y}`);
+  scatter(s, rng, 4, 4, TileId.herbPlant, keep);
+  scatter(s, rng, 4, 3, TileId.mushrooms, keep);
+  scatter(s, rng, 4, 2, TileId.bones, keep);
+  return s.out;
+}
+
+/** Заброшенная шахта: вход в скале, рельсы, вагонетка и рудные жилы. Охраняют гоблины. */
+function mine(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  for (let y = -3; y <= 4; y++)
+    for (let x = -4; x <= 4; x++) s.ground(x, y, rng.next() < 0.7 ? TileId.rockGround : TileId.dirt);
+  for (let x = -5; x <= 5; x++) s.object(x, -4, x === 0 ? TileId.mineEntrance : TileId.boulder);
+  for (const x of [-3, 3]) s.object(x, -5, TileId.boulder);
+  for (let y = -3; y <= 3; y++) s.object(0, y, TileId.rails);
+  s.object(1, -2, TileId.cart);
+  s.object(-3, -2, TileId.oreVein);
+  s.object(3, 0, TileId.oreVein);
+  if (rng.next() < 0.6) s.object(-4, 1, TileId.oreVein);
+  if (rng.next() < 0.3) s.object(4, -2, TileId.crystal);
+  s.object(3, 3, TileId.woodpile);
+  s.object(-3, 3, TileId.crate);
+  s.out.chests.push({ ...s.at(-2, 1), id: `c${site.id}`, table: 'chest_mine' });
+  s.out.guards.push({ ...s.at(0, 5), mob: 'goblin' });
+  return s.out;
+}
+
+/** Паучье логово: паутина, кости, кокон-сундук в центре. */
+function nest(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  for (let y = -4; y <= 4; y++)
+    for (let x = -4; x <= 4; x++) if (x * x + y * y <= 16) s.ground(x, y, TileId.forestFloor);
+  const keep = new Set<string>(['0,0', '0,1', '0,-1']);
+  scatter(s, rng, 4, 9, TileId.web, keep);
+  scatter(s, rng, 4, 4, TileId.bones, keep);
+  scatter(s, rng, 5, 2, TileId.deadTree, keep);
+  s.out.chests.push({ ...s.at(0, 0), id: `c${site.id}`, table: 'chest_nest' });
+  s.out.guards.push({ ...s.at(0, 2), mob: 'spider' });
+  return s.out;
+}
+
+/** Оазис в пустоши: пруд с кувшинками, зелень, ягоды и травы, глоток воды лечит. */
+function oasis(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  for (let y = -5; y <= 5; y++)
+    for (let x = -5; x <= 5; x++) {
+      const d = (x * x) / 5 + (y * y) / 3;
+      if (d <= 1) {
+        s.ground(x, y, TileId.water);
+        if (rng.next() < 0.25) s.object(x, y, TileId.lily);
+      } else if (x * x + y * y <= 22) s.ground(x, y, rng.next() < 0.15 ? TileId.grassFlowers : TileId.grass);
+    }
+  const keep = new Set<string>();
+  for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) keep.add(`${x},${y}`);
+  keep.add('0,3');
+  keep.add('0,4');
+  for (const [x, y] of [
+    [-3, -2],
+    [3, 2],
+    [-3, 2],
+    [3, -2],
+  ] as const)
+    if (rng.next() < 0.7) s.object(x, y, TileId.reeds);
+  scatter(s, rng, 4, 2, TileId.tree, keep);
+  scatter(s, rng, 4, 2, TileId.berryBush, keep);
+  scatter(s, rng, 4, 3, TileId.herbPlant, keep);
+  s.out.spring = s.at(0, 2);
+  return s.out;
+}
+
+/** Хижина охотника: домик, поленница, шкуры на рамах, костёр и сундук. */
+function cabin(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(site.r);
+  const door = house(s, -2, -4, 4, 3);
+  for (let y = -1; y <= 3; y++)
+    for (let x = -3; x <= 3; x++) if (rng.next() < 0.6) s.ground(x, y, TileId.dirt);
+  s.object(-3, -2, TileId.woodpile);
+  s.object(3, -1, TileId.hideRack);
+  if (rng.next() < 0.6) s.object(3, 2, TileId.hideRack);
+  s.object(-3, 2, TileId.stump);
+  s.out.fires.push(s.at(0, 2));
+  s.out.chests.push({ ...s.at(door.x + 2, door.y), id: `c${site.id}`, table: 'chest_cabin' });
+  return s.out;
+}
+
+/** Клад: крестик на земле и камень-примета рядом. */
+function treasure(site: Site, rng: Rng): SiteLayout {
+  const s = new Stamp(site.x, site.y);
+  s.clearCircle(1);
+  s.object(rng.pick([-1, 1]), -1, rng.next() < 0.5 ? TileId.rock : TileId.stump);
+  s.out.chests.push({ ...s.at(0, 0), id: `c${site.id}`, table: 'chest_treasure', look: 'dig' });
   return s.out;
 }
