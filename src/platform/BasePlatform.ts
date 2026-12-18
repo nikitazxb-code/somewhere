@@ -10,6 +10,8 @@ export abstract class BasePlatform implements PlatformService {
   protected readonly audioEvents = new Emitter<boolean>();
   protected audioEnabled = true;
   private loaded = false;
+  /** Причины паузы: площадка свернула игру, идёт реклама. Игра стоит, пока есть хоть одна. */
+  private pauseReasons = new Set<'platform' | 'ad'>();
   private readyCalled = false;
   private firstFrameCalled = false;
 
@@ -21,6 +23,23 @@ export abstract class BasePlatform implements PlatformService {
   abstract showRewarded(): Promise<boolean>;
   abstract showInterstitial(): Promise<void>;
   abstract language(): string;
+
+  /** Включить или снять причину паузы; события только при смене общего состояния. */
+  protected setPaused(reason: 'platform' | 'ad', on: boolean): void {
+    const was = this.pauseReasons.size > 0;
+    if (on) this.pauseReasons.add(reason);
+    else this.pauseReasons.delete(reason);
+    const now = this.pauseReasons.size > 0;
+    if (now && !was) this.pauseEvents.emit();
+    else if (!now && was) this.resumeEvents.emit();
+  }
+
+  /** Сменить состояние звука площадки. */
+  protected setAudio(enabled: boolean): void {
+    if (enabled === this.audioEnabled) return;
+    this.audioEnabled = enabled;
+    this.audioEvents.emit(enabled);
+  }
 
   firstFrameReady(): void {
     if (this.firstFrameCalled) return;

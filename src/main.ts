@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { css } from './art/palette';
 import { detectInitialScheme, InputHub } from './input/InputHub';
-import { createPlatform } from './platform/createPlatform';
+import { startPlatform } from './platform/createPlatform';
 import { BootScene } from './scenes/BootScene';
 import { EndingScene } from './scenes/EndingScene';
 import { GameScene } from './scenes/GameScene';
@@ -30,8 +30,7 @@ function blockBrowserGestures(): void {
 async function boot(): Promise<void> {
   blockBrowserGestures();
   setLoading(0.35);
-  const platform = createPlatform();
-  await platform.init();
+  const platform = await startPlatform();
   setLoading(0.5);
   // Заставка из index.html уже на экране
   requestAnimationFrame(() => platform.firstFrameReady());

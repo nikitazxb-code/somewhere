@@ -81,16 +81,16 @@ export class LocalPlatform extends BasePlatform {
   }
 
   async showRewarded(): Promise<boolean> {
-    this.pauseEvents.emit();
+    this.setPaused('ad', true);
     await new Promise((r) => setTimeout(r, 300));
-    this.resumeEvents.emit();
+    this.setPaused('ad', false);
     return true;
   }
 
   async showInterstitial(): Promise<void> {
-    this.pauseEvents.emit();
+    this.setPaused('ad', true);
     await new Promise((r) => setTimeout(r, 300));
-    this.resumeEvents.emit();
+    this.setPaused('ad', false);
   }
 
   language(): string {
@@ -100,15 +100,14 @@ export class LocalPlatform extends BasePlatform {
 
   // Имитация событий площадки для отладки
   simulatePause(): void {
-    this.pauseEvents.emit();
+    this.setPaused('platform', true);
   }
 
   simulateResume(): void {
-    this.resumeEvents.emit();
+    this.setPaused('platform', false);
   }
 
   simulateAudio(enabled: boolean): void {
-    this.audioEnabled = enabled;
-    this.audioEvents.emit(enabled);
+    this.setAudio(enabled);
   }
 }

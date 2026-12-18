@@ -7,6 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "build:playgama": "tsc --noEmit && vite build --mode playgama",
+    "build:youtube": "tsc --noEmit && vite build --mode youtube",
+    "build:zip": "node scripts/build-zip.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "test": "vitest run",
     "lint": "eslint .",
@@ -14,6 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@playgama/bridge": "2.5.3",
     "phaser": "3.90.0"
   },
   "devDependencies": {

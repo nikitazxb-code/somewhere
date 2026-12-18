@@ -14,6 +14,8 @@ const LIMITS = {
   count: { hard: 8000, target: 100 },
 };
 const NAME_RE = /^[A-Za-z0-9_.-]+$/;
+/** Единственный разрешённый внешний адрес: SDK YouTube Playables (их документация требует грузить его с youtube.com). */
+const ALLOWED_EXTERNAL = new Set(['https://www.youtube.com/game_api/v1']);
 
 const errors = [];
 const warnings = [];
@@ -63,6 +65,7 @@ try {
   initial += Buffer.byteLength(html);
   const refs = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
   for (const ref of refs) {
+    if (ALLOWED_EXTERNAL.has(ref)) continue;
     if (/^(?:[a-z]+:)?\/\//i.test(ref)) errors.push(`Внешний адрес в index.html: ${ref}`);
     else if (ref.startsWith('/')) errors.push(`Абсолютный путь в index.html: ${ref}`);
   }

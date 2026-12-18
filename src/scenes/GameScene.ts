@@ -17,6 +17,7 @@ import {
 import { goldAfterDeath } from '../systems/combat';
 import { CombatSystem } from '../systems/CombatSystem';
 import { getContext, type GameContext } from '../systems/context';
+import { AdPacer } from '../systems/Ads';
 import { DEBUG } from '../systems/debug';
 import { snapToScreenPixel, worldZoom } from '../systems/display';
 import { Drops } from '../systems/Drops';
@@ -132,6 +133,7 @@ export class GameScene extends Phaser.Scene {
   private harvest!: Harvest;
   private sites!: SiteManager;
   private dungeons!: Dungeons;
+  private ads!: AdPacer;
   /** Туман поверхности (пока герой в подземелье). */
   private surfaceExplored!: Explored;
   world!: WorldInfo;
@@ -209,6 +211,7 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, start.x, start.y);
     this.mobs = new MobManager(this, store, this.rng);
     this.mobs.uiUnit = () => this.ctx.dpr * this.ctx.uiScale;
+    this.ads = new AdPacer(this.time.now / 1000);
     this.effects = new Effects(this);
     this.mobs.safePoints = [{ x: fx, y: fy }];
     this.combat = new CombatSystem(
@@ -951,6 +954,17 @@ export class GameScene extends Phaser.Scene {
     this.afterTeleport();
     if (!silent) this.notify('toast.dungeonOut');
     this.ctx.saves.request();
+    if (!silent) this.maybeInterstitial();
+  }
+
+  /** Межстраничная реклама в естественной паузе (выход из подземелья, возрождение у костра). */
+  private maybeInterstitial(): void {
+    const now = this.time.now / 1000;
+    const danger =
+      Boolean(this.bossFight.active) || this.mobs.nearest(this.player.x, this.player.cy, 8 * TILE) !== null;
+    if (!this.ads.canShow(now, danger)) return;
+    this.ads.shown(now);
+    void this.ctx.platform.showInterstitial();
   }
 
   /** После резкой смены места: камера и чанки без задержки. */
@@ -998,6 +1012,7 @@ export class GameScene extends Phaser.Scene {
     this.updateCamera();
     this.events.emit('player-respawned');
     this.ctx.saves.request();
+    if (!here) this.maybeInterstitial();
   }
 
   /** После обновления: визуал героя, камера, догрузка чанков. */
