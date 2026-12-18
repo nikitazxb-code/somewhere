@@ -8,6 +8,10 @@ export type ThemeMood = 'menu' | 'day' | 'night';
 const LOOKAHEAD = 0.6;
 /** Короткие затухания на стыках кусков, чтобы не щёлкало (с). */
 const FADE = 0.004;
+/** Наплыв конца трека на его начало при зацикливании (с). */
+const LOOP_CROSSFADE = 3;
+/** Порог тишины по амплитуде (около −50 дБ). */
+const SILENCE = 0.003;
 
 /** Шанс, что на чистый кусок наложится сбой. */
 const GLITCH_CHANCE: Record<ThemeMood, number> = { menu: 0.22, day: 0.15, night: 0.25 };
@@ -32,9 +36,34 @@ function crushCurve(levels: number): Float32Array<ArrayBuffer> {
   return c;
 }
 
+/**
+ * Слышимая часть трека [start, end) в секундах: без тишины и паддинга кодека
+ * по краям, чтобы цикл не «замолкал» на стыке.
+ */
+export function audibleRange(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  threshold = SILENCE,
+): { start: number; end: number } {
+  const n = channels[0]?.length ?? 0;
+  const loud = (i: number) => channels.some((c) => Math.abs(c[i] ?? 0) > threshold);
+  let a = 0;
+  while (a < n && !loud(a)) a++;
+  let b = n - 1;
+  while (b > a && !loud(b)) b--;
+  if (a >= b) return { start: 0, end: n / sampleRate };
+  return { start: a / sampleRate, end: (b + 1) / sampleRate };
+}
+
 export class GlitchTheme {
   private buffer: AudioBuffer | null = null;
   private pos = 0;
+  /** Границы цикла (слышимая часть трека) и длина наплыва. */
+  private loopStart = 0;
+  private loopEnd = 0;
+  private crossfade = 0;
+  /** Следующий кусок — начало трека, входит наплывом такой длины. */
+  private fadeInNext = 0;
   private next = 0;
   private playing = false;
   private mood: ThemeMood = 'day';
@@ -71,6 +100,13 @@ export class GlitchTheme {
 
   setBuffer(b: AudioBuffer): void {
     this.buffer = b;
+    const ch: Float32Array[] = [];
+    for (let i = 0; i < b.numberOfChannels; i++) ch.push(b.getChannelData(i));
+    const r = audibleRange(ch, b.sampleRate);
+    this.loopStart = r.start;
+    this.loopEnd = r.end;
+    this.crossfade = Math.min(LOOP_CROSSFADE, (r.end - r.start) / 4);
+    this.pos = r.start;
   }
 
   setMood(m: ThemeMood): void {
@@ -153,20 +189,25 @@ export class GlitchTheme {
     }
   }
 
-  /** Обычное воспроизведение с текущего места. */
+  /**
+   * Обычное воспроизведение с текущего места. У конца трека играет хвост
+   * с затуханием, а начало вступает поверх него наплывом (бесшовный цикл).
+   */
   private play(at: number, len: number): number {
-    const b = this.buffer as AudioBuffer;
-    const dur = Math.min(len, b.duration - this.pos);
-    this.source(at, this.pos, dur, 1, 'clean', 1);
-    this.advance(dur);
-    return dur;
-  }
-
-  private advance(sec: number): void {
-    const d = (this.buffer as AudioBuffer).duration;
-    this.pos = (((this.pos + sec) % d) + d) % d;
-    // У самого конца — сразу в начало, без огрызка
-    if (d - this.pos < 0.05) this.pos = 0;
+    const xf = this.crossfade;
+    const fadeIn = this.fadeInNext || FADE;
+    this.fadeInNext = 0;
+    const left = this.loopEnd - this.pos;
+    if (left > len + xf) {
+      this.source(at, this.pos, len, 1, 'clean', 1, undefined, undefined, fadeIn, FADE);
+      this.pos += len;
+      return len;
+    }
+    // Хвост до конца; следующий кусок начнётся за xf до его окончания
+    this.source(at, this.pos, left, 1, 'clean', 1, undefined, undefined, fadeIn, xf);
+    this.pos = this.loopStart;
+    this.fadeInNext = xf;
+    return Math.max(0.05, left - xf);
   }
 
   private source(
@@ -178,6 +219,8 @@ export class GlitchTheme {
     level: number,
     endRate?: number,
     buffer?: AudioBuffer,
+    fadeIn?: number,
+    fadeOut?: number,
   ): void {
     const s = this.ctx.createBufferSource();
     s.buffer = buffer ?? this.buffer;
@@ -185,10 +228,12 @@ export class GlitchTheme {
     if (endRate !== undefined) s.playbackRate.linearRampToValueAtTime(endRate, at + dur);
     // Слой сбоя входит и уходит мягче, чем стык чистых кусков
     const fade = level < 1 ? Math.min(0.02, dur / 4) : FADE;
+    const fi = Math.min(fadeIn ?? fade, dur / 2);
+    const fo = Math.min(fadeOut ?? fade, dur - fi);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(level, at + fade);
-    g.gain.setValueAtTime(level, at + Math.max(fade, dur - fade));
+    g.gain.linearRampToValueAtTime(level, at + fi);
+    g.gain.setValueAtTime(level, at + Math.max(fi, dur - fo));
     g.gain.linearRampToValueAtTime(0.0001, at + dur);
     s.connect(g).connect(route === 'crush' ? this.crusher : this.filter);
     s.start(at, offset, dur * rate + 0.01);

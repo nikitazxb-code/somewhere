@@ -146,6 +146,8 @@ export interface MobSprite {
 export interface MobDef {
   id: string;
   hp: number;
+  /** Уровень для подписи над врагом (на бой не влияет). */
+  level: number;
   damage: number;
   armor: number;
   /** Скорость, пикселей мира в секунду. */

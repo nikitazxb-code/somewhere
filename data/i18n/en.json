@@ -5,6 +5,7 @@
   "hint.touch": "Left stick: move · right buttons: attack, action, dodge, heal · bag at the top",
   "hint.action.none": "Nothing nearby",
   "debug.fps": "FPS",
+  "mob.level": "Lv {n}",
   "item.dagger_rusty": "Rusty Dagger",
   "item.sword_old": "Old Sword",
   "item.sword_iron": "Iron Sword",

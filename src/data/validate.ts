@@ -216,6 +216,7 @@ export function parseMobs(raw: unknown): Map<string, MobDef> {
     const mob: MobDef = {
       id,
       hp: int(o.hp, `${p}.hp`, 1),
+      level: int(o.level, `${p}.level`, 1),
       damage: int(o.damage, `${p}.damage`, 1),
       armor: int(o.armor, `${p}.armor`, 0),
       speed: num(o.speed, `${p}.speed`, 1, 300),

@@ -1,12 +1,12 @@
 import type { Solid } from '../world/collision';
 import Phaser from 'phaser';
-import { PALETTE } from '../art/palette';
 import { TILE } from '../art/tiles';
 import type { MobDef } from '../data/types';
 import { Mob } from '../entities/Mob';
 import type { Vec2 } from '../input/moveVector';
 import type { TileWorld } from '../world/TileWorld';
 import { boxBlocked, moveBox } from '../world/collision';
+import { MobLabels } from '../ui/MobLabels';
 import type { Rng } from '../world/rng';
 import { think } from './mobBrain';
 import { mobsForBiome, pickWeighted } from './spawnTable';
@@ -39,7 +39,9 @@ export class MobManager {
   private pool: Mob[] = [];
   private spawnAcc = 0;
   private nextPack = 1;
-  private bars: Phaser.GameObjects.Graphics;
+  private labels: MobLabels;
+  /** CSS-пиксель в реальных пикселях: подписи над мобами масштабируются под него. */
+  uiUnit: () => number = () => 1;
   /** Точки, рядом с которыми мобы не появляются (костры, трактиры). */
   safePoints: Vec2[] = [];
   /** Дополнительная проверка безопасного места (деревни), координаты в пикселях. */
@@ -56,7 +58,7 @@ export class MobManager {
     private store: TileWorld,
     private rng: Rng,
   ) {
-    this.bars = scene.add.graphics().setDepth(5e5);
+    this.labels = new MobLabels(scene);
   }
 
   /** Живые мобы (включая спящих). */
@@ -179,7 +181,7 @@ export class MobManager {
       m.syncVisuals(intent.face ?? (moving ? { x: vx, y: vy } : null), moving && m.kbTime <= 0);
     }
     this.separate();
-    this.drawBars();
+    this.labels.update(this.pool, this.scene.cameras.main.zoom, this.uiUnit());
   }
 
   /** Стая: один заметил героя — идут все. */
@@ -215,21 +217,6 @@ export class MobManager {
         a.setPosition(pa.x, pa.y);
         b.setPosition(pb.x, pb.y);
       }
-  }
-
-  /** Полоски здоровья над ранеными мобами. */
-  private drawBars(): void {
-    const g = this.bars;
-    g.clear();
-    for (const m of this.pool) {
-      if (m.dead || m.asleep || m.controlled || m.hp >= m.def.hp) continue;
-      const w = Math.round(m.def.sprite.size * 0.75);
-      const x = Math.round(m.x - w / 2);
-      const y = Math.round(m.y - m.def.sprite.size - 3);
-      g.fillStyle(PALETTE.outline, 1).fillRect(x - 1, y - 1, w + 2, 4);
-      g.fillStyle(PALETTE.hpBarBack, 1).fillRect(x, y, w, 2);
-      g.fillStyle(PALETTE.hpBar, 1).fillRect(x, y, Math.max(1, Math.round((w * m.hp) / m.def.hp)), 2);
-    }
   }
 
   /** Ближайший живой моб к точке в пределах радиуса (по центру тела). */
@@ -270,6 +257,6 @@ export class MobManager {
   destroy(): void {
     for (const m of this.pool) m.destroy();
     this.pool = [];
-    this.bars.destroy();
+    this.labels.destroy();
   }
 }

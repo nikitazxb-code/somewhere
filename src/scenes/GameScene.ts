@@ -208,6 +208,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.player = new Player(this, start.x, start.y);
     this.mobs = new MobManager(this, store, this.rng);
+    this.mobs.uiUnit = () => this.ctx.dpr * this.ctx.uiScale;
     this.effects = new Effects(this);
     this.mobs.safePoints = [{ x: fx, y: fy }];
     this.combat = new CombatSystem(

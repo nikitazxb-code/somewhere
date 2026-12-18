@@ -5,6 +5,7 @@
   "hint.touch": "Стик слева: идти · кнопки справа: удар, действие, уворот, лечение · сумка сверху",
   "hint.action.none": "Рядом ничего нет",
   "debug.fps": "FPS",
+  "mob.level": "ур. {n}",
   "item.dagger_rusty": "Ржавый кинжал",
   "item.sword_old": "Старый меч",
   "item.sword_iron": "Железный меч",
