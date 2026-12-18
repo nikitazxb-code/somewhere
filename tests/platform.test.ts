@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AD_BLESSING, AD_INTERVAL, AD_START_DELAY, AdPacer, adGoldReward } from '../src/systems/Ads';
+import {
+  AD_BLESSING,
+  AD_INTERVAL,
+  AD_START_DELAY,
+  AdPacer,
+  adGoldReward,
+  ashReward,
+} from '../src/systems/Ads';
 import { BridgePlatform, type BridgeLike } from '../src/platform/BridgePlatform';
 import { platformTarget, startPlatform } from '../src/platform/createPlatform';
 import { LocalPlatform } from '../src/platform/LocalPlatform';
@@ -293,5 +300,14 @@ describe('награды за рекламу', () => {
     expect(AD_BLESSING.damage).toBeGreaterThan(0);
     expect(AD_BLESSING.armor).toBeGreaterThan(0);
     expect(AD_BLESSING.duration).toBeGreaterThan(60);
+  });
+});
+
+describe('поиск в золе за рекламу', () => {
+  it('три вида находок, растут с уровнем', () => {
+    expect(ashReward(0, 1)).toEqual({ kind: 'gold', n: 18 });
+    expect(ashReward(1, 1)).toEqual({ kind: 'item', id: 'potion_small' });
+    expect(ashReward(1, 6)).toEqual({ kind: 'item', id: 'potion_big' });
+    expect(ashReward(2, 4)).toEqual({ kind: 'xp', n: 60 });
   });
 });

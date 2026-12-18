@@ -503,8 +503,7 @@
   "dlg.opt.no": "Not now",
   "dlg.fire.hello1": "The fire crackles. A good place to catch your breath.",
   "dlg.fire.hello2": "Warm and quiet. Sparks drift up to the stars.",
-  "dlg.opt.fireRest": "Rest",
-  "dlg.opt.fireAd": "Rest with an ad: damage and armor for 3 min",
+  "dlg.opt.fireAd": "Rest (ad): damage and armor for 3 min",
   "dlg.opt.leave": "Leave",
   "item.ad_blessing": "Campfire blessing",
   "toast.adGold": "The ad man paid you {n} gold",
@@ -514,5 +513,10 @@
   "death.respawnKeep": "Campfire, keep your gold (ad)",
   "ad.label": "Ad",
   "ad.text": "Your ad could be here",
-  "ad.left": "Left: {n}"
+  "ad.left": "Left: {n}",
+  "dlg.opt.fireAsh": "Search the ashes (ad)",
+  "toast.ashGold": "You found {n} gold in the ashes",
+  "toast.ashItem": "Found in the ashes: {name}",
+  "toast.ashXp": "The embers whisper a secret: +{n} XP",
+  "toast.ashLater": "The ashes are still hot, come back in {n} s"
 }

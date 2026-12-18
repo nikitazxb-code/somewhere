@@ -17,7 +17,14 @@ import {
 import { goldAfterDeath } from '../systems/combat';
 import { CombatSystem } from '../systems/CombatSystem';
 import { getContext, type GameContext } from '../systems/context';
-import { AD_BLESSING, AD_GOLD_COOLDOWN, AdPacer, adGoldReward } from '../systems/Ads';
+import {
+  AD_ASH_COOLDOWN,
+  AD_BLESSING,
+  AD_GOLD_COOLDOWN,
+  AdPacer,
+  adGoldReward,
+  ashReward,
+} from '../systems/Ads';
 import { DEBUG } from '../systems/debug';
 import { snapToScreenPixel, worldZoom } from '../systems/display';
 import { Drops } from '../systems/Drops';
@@ -136,6 +143,8 @@ export class GameScene extends Phaser.Scene {
   private ads!: AdPacer;
   /** Когда рекламщик платил в последний раз, с. */
   private adGoldAt = -Infinity;
+  /** Когда искали в золе в последний раз, с. */
+  private adAshAt = -Infinity;
   /** Туман поверхности (пока герой в подземелье). */
   private surfaceExplored!: Explored;
   world!: WorldInfo;
@@ -912,19 +921,21 @@ export class GameScene extends Phaser.Scene {
     this.maybeInterstitial();
   }
 
-  /** Отдых у костра: здоровье, точка возрождения; рекламная пауза — если давно не было. */
-  campfireRest(withAd = false): void {
+  /** Отдых у костра: здоровье и точка возрождения. */
+  private campfireRest(): void {
     this.hero.restore();
     this.respawnPoint = { x: this.campfire.x, y: this.campfire.y + TILE * 1.5 };
     this.notify('toast.rested');
     this.ctx.saves.request();
-    if (!withAd) this.maybeInterstitial();
   }
 
-  /** Отдых с рекламой: после просмотра — благословение костра. */
+  /**
+   * Отдых у костра идёт через рекламу; после просмотра — благословение.
+   * Если реклама недоступна, отдых всё равно засчитывается: игра не зависит от рекламы.
+   */
   async adBlessing(): Promise<void> {
     const ok = await this.ctx.platform.showRewarded();
-    this.campfireRest(true);
+    this.campfireRest();
     if (!ok) {
       this.notify('toast.adNone');
       return;
@@ -934,6 +945,35 @@ export class GameScene extends Phaser.Scene {
     this.hero.addBuff(b.id, 'armor', b.armor, b.duration);
     this.ctx.audio.play('heal');
     this.notify('toast.adBlessing');
+  }
+
+  /** Поиск в золе за рекламу: золото, зелье или опыт, не чаще раза в AD_ASH_COOLDOWN секунд. */
+  async adAsh(): Promise<void> {
+    const wait = Math.ceil(this.adAshAt + AD_ASH_COOLDOWN - this.time.now / 1000);
+    if (wait > 0) {
+      this.notify('toast.ashLater', { n: wait });
+      return;
+    }
+    const ok = await this.ctx.platform.showRewarded();
+    if (!ok) {
+      this.notify('toast.adNone');
+      return;
+    }
+    this.adAshAt = this.time.now / 1000;
+    const r = ashReward(this.rng.int(0, 2), this.hero.level);
+    if (r.kind === 'gold') {
+      this.hero.addGold(r.n);
+      this.ctx.audio.play('coin');
+      this.notify('toast.ashGold', { n: r.n });
+    } else if (r.kind === 'item') {
+      this.hero.addItem(r.id);
+      this.ctx.audio.play('chest');
+      this.notify('toast.ashItem', { name: `item.${r.id}` });
+    } else {
+      this.hero.addXp(r.n);
+      this.notify('toast.ashXp', { n: r.n });
+    }
+    this.ctx.saves.request();
   }
 
   /** Рекламщик: золото за просмотр, не чаще раза в AD_GOLD_COOLDOWN секунд. */

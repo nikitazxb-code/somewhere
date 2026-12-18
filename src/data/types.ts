@@ -235,15 +235,7 @@ export interface NpcDef {
 }
 
 /** Действия реплик: торговля, отдых в трактире, закрыть разговор, костёр и реклама. */
-export const DIALOG_ACTIONS = [
-  'trade',
-  'rest',
-  'close',
-  'quest',
-  'campfire',
-  'adBlessing',
-  'adGold',
-] as const;
+export const DIALOG_ACTIONS = ['trade', 'rest', 'close', 'quest', 'adAsh', 'adBlessing', 'adGold'] as const;
 export type DialogAction = (typeof DIALOG_ACTIONS)[number];
 
 export interface DialogOption {

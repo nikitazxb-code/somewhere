@@ -36,3 +36,17 @@ export function adGoldReward(level: number): number {
 
 /** Благословение костра за рекламу: урон и броня на время. */
 export const AD_BLESSING = { id: 'ad_blessing', damage: 6, armor: 4, duration: 180 } as const;
+
+/** Поиск в золе за рекламу: не чаще раза в столько секунд. */
+export const AD_ASH_COOLDOWN = 60;
+
+export type AshReward =
+  { kind: 'gold'; n: number } | { kind: 'item'; id: string } | { kind: 'xp'; n: number };
+
+/** Находка в золе по броску 0..2: золото, зелье или опыт; растёт с уровнем. */
+export function ashReward(roll: number, level: number): AshReward {
+  const lv = Math.max(1, Math.floor(level));
+  if (roll === 0) return { kind: 'gold', n: 10 + 8 * lv };
+  if (roll === 1) return { kind: 'item', id: lv >= 5 ? 'potion_big' : 'potion_small' };
+  return { kind: 'xp', n: 15 * lv };
+}

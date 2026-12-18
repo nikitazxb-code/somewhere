@@ -347,12 +347,12 @@
           "text": ["dlg.fire.hello1", "dlg.fire.hello2"],
           "options": [
             {
-              "text": "dlg.opt.fireRest",
-              "action": "campfire"
-            },
-            {
               "text": "dlg.opt.fireAd",
               "action": "adBlessing"
+            },
+            {
+              "text": "dlg.opt.fireAsh",
+              "action": "adAsh"
             },
             {
               "text": "dlg.opt.leave",

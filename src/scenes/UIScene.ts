@@ -642,8 +642,8 @@ export class UIScene extends Phaser.Scene {
     if (step.action === 'rest' && req.site) this.game2.innRest(req.site);
     // Сначала закрыть разговор: реклама сама ставит игру на паузу
     this.closeModal();
-    if (step.action === 'campfire') this.game2.campfireRest();
     if (step.action === 'adBlessing') void this.game2.adBlessing();
+    if (step.action === 'adAsh') void this.game2.adAsh();
     if (step.action === 'adGold') void this.game2.adGold();
   }
 
