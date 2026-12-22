@@ -7,13 +7,12 @@ import { contains, type Rect } from '../ui/inventoryLayout';
 import { drawRoom } from '../ui/room';
 import type { GameScene } from './GameScene';
 
-/** Длительность пробуждения и титров, мс. */
+/** Длительность пробуждения, мс. */
 const WAKE_MS = 4200;
-const CREDITS_MS = 9000;
 
-type Phase = 'wake' | 'credits' | 'end';
+type Phase = 'wake' | 'end';
 
-/** Финал: герой просыпается за компьютером, титры, «Это конец истории». */
+/** Финал: герой просыпается за компьютером, затем «Это конец истории». */
 export class EndingScene extends Phaser.Scene {
   private ctx!: GameContext;
   private gfx!: Phaser.GameObjects.Graphics;
@@ -86,9 +85,7 @@ export class EndingScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     this.elapsed += delta;
-    if (this.phase === 'wake' && this.elapsed > WAKE_MS) this.go('credits');
-    else if (this.phase === 'credits' && this.elapsed > CREDITS_MS) this.go('end');
-    if (this.phase === 'credits') this.render();
+    if (this.phase === 'wake' && this.elapsed > WAKE_MS) this.go('end');
   }
 
   private go(p: Phase): void {
@@ -100,8 +97,7 @@ export class EndingScene extends Phaser.Scene {
 
   /** Касание или клавиша: пропустить к следующему экрану. */
   private advance(): void {
-    if (this.phase === 'wake' && this.elapsed > 600) this.go('credits');
-    else if (this.phase === 'credits' && this.elapsed > 600) this.go('end');
+    if (this.phase === 'wake' && this.elapsed > 600) this.go('end');
     else if (this.phase === 'end') this.resume();
   }
 
@@ -155,13 +151,6 @@ export class EndingScene extends Phaser.Scene {
     }
     g.clear();
     g.fillStyle(PALETTE.room, 1).fillRect(0, 0, w, h);
-    if (this.phase === 'credits') {
-      // Титры медленно ползут вверх
-      const k = this.elapsed / CREDITS_MS;
-      this.big.setText(t('ending.creditsTitle')).setPosition(w / 2, h * (0.75 - 0.5 * k));
-      this.small.setText(t('ending.credits')).setPosition(w / 2, this.big.y + this.big.height);
-      return;
-    }
     this.big.setText(t('ending.theEnd')).setPosition(w / 2, h * 0.36);
     this.small.setText(t('ending.sandbox')).setPosition(w / 2, h * 0.36 + this.big.height);
     const b = this.btn;

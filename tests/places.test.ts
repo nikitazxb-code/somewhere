@@ -7,6 +7,7 @@ import { Harvest, HARVEST, MAX_SPOTS, REGROW_SECONDS } from '../src/systems/Harv
 import { MINOR_KINDS } from '../src/world/SitePlan';
 import { SITE_KINDS } from '../src/world/siteLayout';
 import { WorldGen } from '../src/world/WorldGen';
+import { dungeonMobIds, DUNGEON_THEMES, generateDungeon } from '../src/world/dungeon';
 
 const SEEDS = [1, 42, 777];
 
@@ -185,5 +186,21 @@ describe('эликсиры', () => {
     hero.addItem('elixir_strength');
     hero.takeDamage(50);
     expect(hero.quickHealItem()).toBeNull();
+  });
+});
+
+describe('подземелья по темам', () => {
+  it('все обитатели подземелий есть в данных', () => {
+    for (const id of dungeonMobIds()) expect(GAME_DATA.mobs.has(id), id).toBe(true);
+  });
+
+  it('в каждой теме есть факелы и убранство', () => {
+    for (const theme of DUNGEON_THEMES) {
+      const plan = generateDungeon(3, 11, theme);
+      const objs = new Set(Array.from(plan.objects).map((o) => o - 1));
+      expect(objs.has(TileId.wallTorch), theme).toBe(true);
+      const extra = { cave: TileId.rock, crypt: TileId.bones, cult: TileId.rug }[theme];
+      expect(objs.has(extra), `${theme}: ${extra}`).toBe(true);
+    }
   });
 });

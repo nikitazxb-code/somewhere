@@ -1315,6 +1315,71 @@
           "count": [1, 1]
         }
       ]
+    },
+    "boss_spider": {
+      "gold": [30, 55],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [1, 2]
+        },
+        {
+          "item": "silk",
+          "chance": 1,
+          "count": [3, 6]
+        },
+        {
+          "item": "dagger_steel",
+          "chance": 0.3,
+          "count": [1, 1]
+        },
+        {
+          "item": "hood_ranger",
+          "chance": 0.25,
+          "count": [1, 1]
+        },
+        {
+          "item": "gem_amethyst",
+          "chance": 0.4,
+          "count": [1, 1]
+        }
+      ]
+    },
+    "boss_lord": {
+      "gold": [40, 70],
+      "drops": [
+        {
+          "item": "potion_big",
+          "chance": 1,
+          "count": [1, 2]
+        },
+        {
+          "item": "ancient_coin",
+          "chance": 1,
+          "count": [3, 6]
+        },
+        {
+          "item": "scythe",
+          "chance": 0.2,
+          "count": [1, 1]
+        },
+        {
+          "item": "helm_horned",
+          "chance": 0.25,
+          "count": [1, 1]
+        },
+        {
+          "item": "boots_steel",
+          "chance": 0.2,
+          "count": [1, 1]
+        },
+        {
+          "item": "gem_ruby",
+          "chance": 0.3,
+          "count": [1, 1]
+        }
+      ]
     }
   }
 }

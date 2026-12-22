@@ -98,9 +98,16 @@ export const TileId = {
   hideRack: 80,
   mineEntrance: 81,
   cactus: 82,
+  // Убранство подземелий
+  /** Стена подземелья с факелом (непроходима). */
+  wallTorch: 83,
+  puddle: 84,
+  rubble: 85,
+  /** Ковровая дорожка храма. */
+  rug: 86,
 } as const;
 export type TileIdValue = (typeof TileId)[keyof typeof TileId];
-export const TILE_COUNT = 83;
+export const TILE_COUNT = 87;
 
 /** Тайлы, через которые нельзя пройти. */
 export const BLOCKING_TILES: readonly number[] = [
@@ -156,6 +163,7 @@ export const BLOCKING_TILES: readonly number[] = [
   TileId.hideRack,
   TileId.mineEntrance,
   TileId.cactus,
+  TileId.wallTorch,
 ];
 
 const BLOCKING_SET = new Uint8Array(256);
@@ -247,6 +255,10 @@ export const MINIMAP_COLOR: Record<number, PaletteKey> = {
   [TileId.hideRack]: 'leather',
   [TileId.mineEntrance]: 'mapSite',
   [TileId.cactus]: 'leaf',
+  [TileId.wallTorch]: 'fire',
+  [TileId.puddle]: 'waterDeep',
+  [TileId.rubble]: 'dungeonWall',
+  [TileId.rug]: 'roofDark',
 };
 
 function speckle(p: PixelCanvas, rng: Rng, base: PaletteKey, specks: PaletteKey[], count: number): void {
@@ -564,6 +576,42 @@ export function drawTile(id: number, variant = 0): PixelCanvas {
         for (let x = (y >> 2) % 2 ? 0 : 4; x < TILE; x += 8) p.rect(x, y, 7, 3, 'dungeonWall');
       p.rect(0, 0, TILE, 1, 'dungeonWallLight');
       p.rect(0, 12, TILE, 4, 'outline');
+      break;
+    case TileId.wallTorch:
+      // Та же стена, что dungeonWall, и факел на кронштейне
+      p.rect(0, 0, TILE, TILE, 'dungeonWallDark');
+      for (let y = 0; y < 10; y += 4)
+        for (let x = (y >> 2) % 2 ? 0 : 4; x < TILE; x += 8) p.rect(x, y, 7, 3, 'dungeonWall');
+      p.rect(0, 0, TILE, 1, 'dungeonWallLight');
+      p.rect(0, 12, TILE, 4, 'outline');
+      p.rect(7, 6, 2, 6, 'woodDark');
+      p.rect(6, 10, 4, 1, 'metalDark');
+      p.rect(6, 3, 4, 3, 'fire');
+      p.rect(7, 2, 2, 3, 'fireLight');
+      p.set(7, 1, 'fireLight');
+      break;
+    case TileId.puddle:
+      p.ellipse(8, 9, 6, 3.5, 'waterDeep');
+      p.ellipse(7, 8.5, 4, 2, 'water');
+      p.rect(5, 8, 3, 1, 'waterLight');
+      break;
+    case TileId.rubble:
+      for (let i = 0; i < 6; i++) {
+        const x = rng.int(2, 12);
+        const y = rng.int(4, 12);
+        p.rect(x, y, rng.int(1, 3), rng.int(1, 2), i % 2 ? 'dungeonWall' : 'dungeonWallLight');
+      }
+      p.outline('dungeonWallDark');
+      break;
+    case TileId.rug:
+      p.rect(2, 0, 12, TILE, 'roofDark');
+      p.rect(3, 0, 10, TILE, 'roof');
+      p.rect(3, 0, 1, TILE, 'gold');
+      p.rect(12, 0, 1, TILE, 'gold');
+      for (let y = 2; y < TILE; y += 8) {
+        p.rect(7, y, 2, 4, 'goldDark');
+        p.rect(6, y + 1, 4, 2, 'goldDark');
+      }
       break;
     case TileId.crate:
       p.rect(2, 3, 12, 12, 'wood');

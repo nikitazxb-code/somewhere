@@ -5,6 +5,7 @@ import {
   drawArrow,
   drawCampfire,
   drawChest,
+  drawCritter,
   drawDig,
   drawFrost,
   drawMonolith,
@@ -37,6 +38,7 @@ export const TEX = {
   spit: 'spit',
   frost: 'frost',
   dig: 'dig',
+  critter: 'critter',
   campfire: 'campfire',
   puff: 'puff',
   chest: 'chest',
@@ -129,6 +131,7 @@ export function generateTextures(scene: Phaser.Scene): void {
   addStrip(scene, TEX.spit, [drawSpit()]);
   addStrip(scene, TEX.frost, [drawFrost()]);
   addStrip(scene, TEX.dig, [drawDig(false), drawDig(true)]);
+  addStrip(scene, TEX.critter, [0, 1, 2].map(drawCritter));
   addStrip(scene, TEX.campfire, [0, 1, 2].map(drawCampfire));
   addStrip(scene, TEX.puff, [0, 1, 2, 3].map(drawPuff));
 

@@ -2,7 +2,7 @@ import { TILE } from '../art/tiles';
 import { GAME_DATA } from '../data/gameData';
 import type { Mob } from '../entities/Mob';
 import type { Vec2 } from '../input/moveVector';
-import { generateDungeon } from '../world/dungeon';
+import { generateDungeon, type DungeonTheme } from '../world/dungeon';
 import { DungeonStore } from '../world/DungeonStore';
 import type { Site } from '../world/siteLayout';
 import type { Chests } from './Chests';
@@ -30,8 +30,8 @@ export class Dungeons {
   ) {}
 
   /** Построить подземелье площадки; герой появится в стартовой комнате. */
-  enter(site: Site, back: Vec2): DungeonVisit {
-    const plan = generateDungeon(this.seed, site.id);
+  enter(site: Site, back: Vec2, theme?: DungeonTheme): DungeonVisit {
+    const plan = generateDungeon(this.seed, site.id, theme);
     this.current = { site, store: new DungeonStore(plan), back };
     return this.current;
   }

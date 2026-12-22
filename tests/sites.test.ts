@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isBlockingTile, TileId } from '../src/art/tiles';
-import { generateDungeon } from '../src/world/dungeon';
+import { DUNGEON_THEMES, generateDungeon } from '../src/world/dungeon';
 import { DungeonStore } from '../src/world/DungeonStore';
 import { findRoad, rasterizeRoad } from '../src/world/roads';
 import { WorldGen } from '../src/world/WorldGen';
@@ -106,8 +106,10 @@ describe('подземелья', () => {
     expect(b.mobs).toEqual(a.mobs);
   });
 
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])('подземелье %i: все комнаты, сундуки и босс достижимы от входа', (id) => {
-    const plan = generateDungeon(99, id);
+  const CASES = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((id) => DUNGEON_THEMES.map((th) => [id, th] as const));
+  it.each(CASES)('подземелье %i (%s): все комнаты, сундуки и босс достижимы от входа', (id, theme) => {
+    const plan = generateDungeon(99, id, theme);
+    expect(plan.theme).toBe(theme);
     const store = new DungeonStore(plan);
     const S = plan.size;
     const seen = new Uint8Array(S * S);

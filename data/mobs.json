@@ -900,6 +900,74 @@
           "eye": "eye"
         }
       }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "id": "giant_spider",
+      "hp": 180,
+      "level": 6,
+      "damage": 15,
+      "armor": 2,
+      "speed": 58,
+      "xp": 85,
+      "aggro": 130,
+      "reach": 20,
+      "cooldown": 1.2,
+      "windup": 0.5,
+      "loot": "boss_spider",
+      "sprite": {
+        "shape": "spider",
+        "size": 24,
+        "weapon": "none",
+        "crown": true,
+        "colors": {
+          "main": "spider",
+          "shade": "spiderDark",
+          "accent": "potionGreen",
+          "eye": "mobEye"
+        }
+      }
+    },
+    {
+      "ai": "melee",
+      "keepAway": 0,
+      "flee": 0,
+      "pack": [1, 1],
+      "packAlert": false,
+      "biomes": [],
+      "weight": 0,
+      "id": "skeleton_lord",
+      "hp": 190,
+      "level": 7,
+      "damage": 15,
+      "armor": 4,
+      "speed": 42,
+      "xp": 95,
+      "aggro": 130,
+      "reach": 20,
+      "cooldown": 1.3,
+      "windup": 0.55,
+      "loot": "boss_lord",
+      "sprite": {
+        "shape": "humanoid",
+        "size": 24,
+        "weapon": "sword",
+        "crown": true,
+        "colors": {
+          "main": "bone",
+          "shade": "boneDark",
+          "cloth": "robeDark",
+          "clothShade": "nullDark",
+          "accent": "steel",
+          "eye": "crystal"
+        }
+      }
     }
   ]
 }

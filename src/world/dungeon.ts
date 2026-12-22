@@ -1,5 +1,6 @@
 // Процедурное подземелье: BSP-комнаты и коридоры. Чистая функция от (seed, площадка).
 import { TileId } from '../art/tiles';
+import { Biome, type BiomeId } from './biomes';
 import { CHUNK, NO_OBJECT } from './chunk';
 import { hashCoords, Rng } from './rng';
 import type { Point } from './siteLayout';
@@ -8,9 +9,49 @@ import type { Point } from './siteLayout';
 export const DUNGEON_SIZE = CHUNK * 2;
 const MIN_LEAF = 10;
 const MAX_MOBS = 20;
-/** Обычные обитатели подземелий и мини-боссы. */
-const DUNGEON_MOBS = ['bat', 'slime', 'cultist', 'skeleton'] as const;
-const BOSSES = ['slime_king', 'cultist_chief'] as const;
+
+/** Вид подземелья: обитатели, хранитель и убранство. */
+export const DUNGEON_THEMES = ['cave', 'crypt', 'cult'] as const;
+export type DungeonTheme = (typeof DUNGEON_THEMES)[number];
+
+interface ThemeDef {
+  mobs: readonly string[];
+  bosses: readonly string[];
+  /** Свита хранителя. */
+  guard: string;
+}
+
+const THEMES: Record<DungeonTheme, ThemeDef> = {
+  cave: { mobs: ['bat', 'slime', 'spider', 'goblin'], bosses: ['slime_king', 'giant_spider'], guard: 'bat' },
+  crypt: {
+    mobs: ['skeleton', 'skeleton_archer', 'ghost', 'bat'],
+    bosses: ['skeleton_lord'],
+    guard: 'ghost',
+  },
+  cult: { mobs: ['cultist', 'skeleton', 'bat', 'rotling'], bosses: ['cultist_chief'], guard: 'cultist' },
+};
+
+/** Вид подземелья по местности у входа: горы — пещеры, пустоши — склепы, леса — храмы культа. */
+export function themeForBiome(biome: BiomeId): DungeonTheme {
+  switch (biome) {
+    case Biome.wasteland:
+    case Biome.snow:
+      return 'crypt';
+    case Biome.forest:
+    case Biome.denseForest:
+    case Biome.plains:
+      return 'cult';
+    default:
+      return 'cave';
+  }
+}
+
+/** Все мобы и хранители, которые могут встретиться в подземельях (для проверки данных). */
+export function dungeonMobIds(): string[] {
+  const ids = new Set<string>();
+  for (const t of Object.values(THEMES)) for (const id of [...t.mobs, ...t.bosses, t.guard]) ids.add(id);
+  return [...ids];
+}
 
 export interface Room {
   x: number;
@@ -32,6 +73,7 @@ export interface DungeonPlan {
   chests: (Point & { id: string; table: string })[];
   /** id мини-босса (для списка побеждённых). */
   bossKey: string;
+  theme: DungeonTheme;
 }
 
 interface Leaf extends Room {
@@ -70,9 +112,12 @@ function anyRoom(leaf: Leaf, rng: Rng): Room {
   return anyRoom(kids[rng.int(0, kids.length - 1)] as Leaf, rng);
 }
 
-export function generateDungeon(seed: number, siteId: number): DungeonPlan {
+export function generateDungeon(seed: number, siteId: number, theme?: DungeonTheme): DungeonPlan {
   const S = DUNGEON_SIZE;
   const rng = new Rng(hashCoords(seed, siteId, 0, 0xd00));
+  const kind: DungeonTheme =
+    theme ?? (DUNGEON_THEMES[hashCoords(seed, siteId, 1, 0xd01) % DUNGEON_THEMES.length] as DungeonTheme);
+  const th = THEMES[kind];
   const floor = new Uint8Array(S * S);
   const root: Leaf = { x: 1, y: 1, w: S - 2, h: S - 2 };
   split(root, rng, 4);
@@ -164,7 +209,7 @@ export function generateDungeon(seed: number, siteId: number): DungeonPlan {
     x: r.x + rng.int(1, Math.max(1, r.w - 2)),
     y: r.y + rng.int(1, Math.max(1, r.h - 2)),
   });
-  const boss = BOSSES[rng.int(0, BOSSES.length - 1)] as string;
+  const boss = th.bosses[rng.int(0, th.bosses.length - 1)] as string;
   const bc = center(bossRoom);
   mobs.push({ ...bc, mob: boss, boss: true });
   chests.push({ x: bc.x, y: bossRoom.y + 1, id: `d${siteId}b`, table: 'chest_boss' });
@@ -173,7 +218,7 @@ export function generateDungeon(seed: number, siteId: number): DungeonPlan {
     if (r === first || r === bossRoom) continue;
     const roll = rng.next();
     if (roll < 0.75) {
-      const mob = DUNGEON_MOBS[rng.int(0, DUNGEON_MOBS.length - 1)] as string;
+      const mob = th.mobs[rng.int(0, th.mobs.length - 1)] as string;
       const n = rng.int(1, 3);
       for (let k = 0; k < n && mobs.length < MAX_MOBS; k++) mobs.push({ ...inside(r), mob, boss: false });
     }
@@ -184,6 +229,129 @@ export function generateDungeon(seed: number, siteId: number): DungeonPlan {
   }
   // Охрана мини-босса
   for (let k = 0; k < 2 && mobs.length < MAX_MOBS; k++)
-    mobs.push({ ...inside(bossRoom), mob: 'bat', boss: false });
-  return { size: S, ground, objects, rooms, start, exit, mobs, chests, bossKey: `d${siteId}` };
+    mobs.push({ ...inside(bossRoom), mob: th.guard, boss: false });
+  decorate({ S, floor, ground, objects, rooms, start, exit, mobs, chests, bossRoom, theme: kind }, rng);
+  return { size: S, ground, objects, rooms, start, exit, mobs, chests, bossKey: `d${siteId}`, theme: kind };
+}
+
+interface DecorCtx {
+  S: number;
+  floor: Uint8Array;
+  ground: Uint8Array;
+  objects: Uint8Array;
+  rooms: Room[];
+  start: Point;
+  exit: Point;
+  mobs: Point[];
+  chests: Point[];
+  bossRoom: Room;
+  theme: DungeonTheme;
+}
+
+/**
+ * Убранство: факелы на стенах, лужи, обломки, кости и предметы по теме.
+ * Непроходимое ставится только туда, где вокруг 3×3 чистый пол без других объектов и точек появления:
+ * такой одиночный предмет всегда можно обойти, проходы не перекрываются.
+ */
+function decorate(c: DecorCtx, rng: Rng): void {
+  const { S, floor, objects } = c;
+  const at = (x: number, y: number) => y * S + x;
+  const isFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < S && y < S && floor[at(x, y)] === 1;
+  const reserved = new Uint8Array(S * S);
+  for (const p of [c.start, c.exit, ...c.mobs, ...c.chests])
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = p.x + dx;
+        const y = p.y + dy;
+        if (x >= 0 && y >= 0 && x < S && y < S) reserved[at(x, y)] = dx === 0 && dy === 0 ? 2 : 1;
+      }
+  /** Проходимое украшение: пол без объекта и не на самой точке появления. */
+  const soft = (x: number, y: number, o: number): boolean => {
+    if (!isFloor(x, y) || objects[at(x, y)] !== NO_OBJECT || reserved[at(x, y)] === 2) return false;
+    objects[at(x, y)] = o + 1;
+    return true;
+  };
+  /** Непроходимое: свободная окрестность 3×3. */
+  const solid = (x: number, y: number, o: number): boolean => {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx;
+        const yy = y + dy;
+        if (!isFloor(xx, yy) || objects[at(xx, yy)] !== NO_OBJECT || reserved[at(xx, yy)]) return false;
+      }
+    objects[at(x, y)] = o + 1;
+    return true;
+  };
+  const anyIn = (r: Room) => ({ x: r.x + rng.int(0, r.w - 1), y: r.y + rng.int(0, r.h - 1) });
+
+  // Факелы: на стенах, у которых снизу пол (видимая грань), не два подряд
+  for (let y = 0; y < S - 1; y++)
+    for (let x = 1; x < S - 1; x++) {
+      if (objects[at(x, y)] !== TileId.dungeonWall + 1 || !isFloor(x, y + 1)) continue;
+      if (objects[at(x - 1, y)] === TileId.wallTorch + 1) continue;
+      if (rng.next() < 0.1) objects[at(x, y)] = TileId.wallTorch + 1;
+    }
+
+  for (const r of c.rooms) {
+    for (let i = rng.int(0, 2); i > 0; i--) {
+      const p = anyIn(r);
+      soft(p.x, p.y, TileId.puddle);
+    }
+    for (let i = rng.int(0, 2); i > 0; i--) {
+      const p = anyIn(r);
+      soft(p.x, p.y, TileId.rubble);
+    }
+    const corners: Point[] = [
+      { x: r.x, y: r.y },
+      { x: r.x + r.w - 1, y: r.y },
+      { x: r.x, y: r.y + r.h - 1 },
+      { x: r.x + r.w - 1, y: r.y + r.h - 1 },
+    ];
+    switch (c.theme) {
+      case 'crypt': {
+        for (let i = rng.int(1, 3); i > 0; i--) {
+          const p = anyIn(r);
+          soft(p.x, p.y, TileId.bones);
+        }
+        // Надгробия рядом у верхней стены
+        if (rng.next() < 0.6)
+          for (let x = r.x + 1; x < r.x + r.w - 1; x += 2) solid(x, r.y + 1, TileId.grave);
+        for (const p of corners) if (rng.next() < 0.4) soft(p.x, p.y, TileId.web);
+        break;
+      }
+      case 'cave': {
+        for (let i = rng.int(0, 2); i > 0; i--) {
+          const p = anyIn(r);
+          solid(p.x, p.y, rng.next() < 0.3 ? TileId.crystal : TileId.rock);
+        }
+        for (let i = rng.int(0, 2); i > 0; i--) {
+          const p = anyIn(r);
+          soft(p.x, p.y, TileId.mushrooms);
+        }
+        for (const p of corners) if (rng.next() < 0.3) soft(p.x, p.y, TileId.web);
+        break;
+      }
+      case 'cult': {
+        // Ковровая дорожка через всю комнату и колонны по углам
+        if (r.w >= 7) {
+          const cx = r.x + (r.w >> 1);
+          for (let y = r.y; y < r.y + r.h; y++) soft(cx, y, TileId.rug);
+        }
+        if (r.w >= 7 && r.h >= 7)
+          for (const p of corners)
+            solid(p.x + (p.x === r.x ? 1 : -1), p.y + (p.y === r.y ? 1 : -1), TileId.pillar);
+        if (rng.next() < 0.5) {
+          const p = anyIn(r);
+          soft(p.x, p.y, TileId.bones);
+        }
+        break;
+      }
+    }
+  }
+  // Алтарь у хранителя (кроме пещер)
+  if (c.theme !== 'cave') {
+    const b = c.bossRoom;
+    const cx = b.x + (b.w >> 1);
+    if (!solid(cx - 2, b.y + 1, TileId.altar)) solid(cx + 2, b.y + 1, TileId.altar);
+  }
 }

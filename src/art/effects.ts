@@ -89,6 +89,29 @@ export function drawFrost(): PixelCanvas {
   return p;
 }
 
+/** Живность 7×6: бабочка (0 — крылья раскрыты, 1 — сложены; белая, красится оттенком) и светлячок (2). */
+export function drawCritter(frame: number): PixelCanvas {
+  const p = new PixelCanvas(7, 6);
+  if (frame === 2) {
+    p.rect(2, 2, 3, 2, 'fireLight');
+    p.set(3, 1, 'fireLight');
+    p.set(3, 4, 'fireLight');
+    p.set(3, 2, 'white');
+    return p;
+  }
+  if (frame === 0) {
+    p.rect(0, 0, 3, 3, 'white');
+    p.rect(4, 0, 3, 3, 'white');
+    p.rect(1, 3, 2, 2, 'white');
+    p.rect(4, 3, 2, 2, 'white');
+  } else {
+    p.rect(1, 1, 2, 3, 'white');
+    p.rect(4, 1, 2, 3, 'white');
+  }
+  p.rect(3, 0, 1, 6, 'outline');
+  return p;
+}
+
 /** Клад: крестик на земле (0) и разрытая яма (1). */
 export function drawDig(dug: boolean): PixelCanvas {
   const p = new PixelCanvas(16, 16);

@@ -45,7 +45,9 @@ import type { TileWorld } from '../world/TileWorld';
 import { ARENA_BOSS, QUEST_KINDS, type Site, type SiteKind } from '../world/siteLayout';
 import { Chests } from '../systems/Chests';
 import { Dungeons } from '../systems/Dungeons';
+import { Ambient } from '../systems/Ambient';
 import { Harvest } from '../systems/Harvest';
+import { themeForBiome } from '../world/dungeon';
 import { nearestInteractable, type Interactable } from '../systems/interact';
 import { SiteManager, villageName } from '../systems/SiteManager';
 import { buy, sell, stockFor } from '../systems/trade';
@@ -128,6 +130,7 @@ export class GameScene extends Phaser.Scene {
   private combat!: CombatSystem;
   private rng!: Rng;
   private effects!: Effects;
+  private ambient!: Ambient;
   private campfire!: Phaser.GameObjects.Sprite;
   private respawnPoint: Vec2 = { x: 0, y: 0 };
   /** Ближайшая цель для кнопки действия и её подсказка. */
@@ -224,6 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.mobs.uiUnit = () => this.ctx.dpr * this.ctx.uiScale;
     this.ads = new AdPacer(this.time.now / 1000);
     this.effects = new Effects(this);
+    this.ambient = new Ambient(this, this.rng, (tx, ty) => this.world.tiles.biomeAt(tx, ty));
     this.mobs.safePoints = [{ x: fx, y: fy }];
     this.combat = new CombatSystem(
       this.hero,
@@ -325,6 +329,7 @@ export class GameScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.postStep, this);
       this.view.destroy();
       this.mobs.destroy();
+      this.ambient.destroy();
       this.sites.clear();
       this.chests.remove();
       this.bossFight.destroy();
@@ -1013,7 +1018,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private enterDungeon(site: Site): void {
-    const visit = this.dungeons.enter(site, { x: this.player.x, y: this.player.y + TILE });
+    const theme = themeForBiome(this.world.gen.terrain(site.x, site.y).biome);
+    const visit = this.dungeons.enter(site, { x: this.player.x, y: this.player.y + TILE }, theme);
     this.bossFight.reset();
     this.mentor.setVisible(false);
     this.sites.clear();
@@ -1026,7 +1032,7 @@ export class GameScene extends Phaser.Scene {
     this.teleport(p.x, p.y);
     this.dungeons.populate(this.mobs, this.chests);
     this.afterTeleport();
-    this.notify('toast.dungeonIn');
+    this.notify(`toast.dungeon.${theme}`);
   }
 
   private leaveDungeon(silent = false): void {
@@ -1108,6 +1114,12 @@ export class GameScene extends Phaser.Scene {
     this.player.syncVisuals();
     this.updateCamera();
     this.view.update(this.cameras.main.worldView, 4);
+    this.ambient.update(
+      Math.min(this.game.loop.delta, 100) / 1000,
+      this.cameras.main.worldView,
+      this.hour,
+      !!this.dungeons.current || !!this.bossFight.active,
+    );
     const tx = Math.floor(this.player.x / TILE);
     const ty = Math.floor((this.player.y - 2) / TILE);
     if (tx !== this.lastTile.x || ty !== this.lastTile.y) {

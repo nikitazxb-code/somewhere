@@ -211,7 +211,9 @@
   "toast.chestEmpty": "Сундук пуст",
   "toast.chestOpened": "Сундук открыт",
   "toast.blessed": "Святилище восстановило силы",
-  "toast.dungeonIn": "Подземелье",
+  "toast.dungeon.cave": "Пещера: сыро и где-то капает",
+  "toast.dungeon.crypt": "Склеп: тихо, слишком тихо",
+  "toast.dungeon.cult": "Храм культа: пахнет свечами и плохими идеями",
   "toast.dungeonOut": "Снова на поверхности",
   "toast.bossDown": "Хранитель подземелья повержен!",
   "toast.innRest": "Вы отдохнули. Здесь вы очнётесь, если что-то пойдёт не так",
@@ -344,8 +346,6 @@
   "prologue.defaultName": "Игрок",
   "ending.continue": "Продолжить игру?",
   "ending.wake": "{name} открывает глаза. За окном утро.",
-  "ending.creditsTitle": "Somewhere",
-  "ending.credits": "Мир, герои и чудища нарисованы кодом\n\nМузыка и звуки синтезированы\n\nСпасибо, что играли!",
   "ending.theEnd": "Это конец истории",
   "ending.sandbox": "Тот мир никуда не делся. Можно гулять дальше.",
   "ending.playOn": "Играть дальше",
@@ -518,5 +518,7 @@
   "toast.ashGold": "В золе нашлось {n} золота",
   "toast.ashItem": "В золе нашлось: {name}",
   "toast.ashXp": "Угли нашептали тайну: +{n} опыта",
-  "toast.ashLater": "Зола ещё не остыла, загляни через {n} с"
+  "toast.ashLater": "Зола ещё не остыла, загляни через {n} с",
+  "mob.giant_spider": "Паучиха-матка",
+  "mob.skeleton_lord": "Костяной лорд"
 }

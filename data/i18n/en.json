@@ -211,7 +211,9 @@
   "toast.chestEmpty": "The chest is empty",
   "toast.chestOpened": "Chest opened",
   "toast.blessed": "The shrine restored your strength",
-  "toast.dungeonIn": "Dungeon",
+  "toast.dungeon.cave": "Cave: damp, and something drips",
+  "toast.dungeon.crypt": "Crypt: quiet, too quiet",
+  "toast.dungeon.cult": "Cult temple: smells of candles and bad ideas",
   "toast.dungeonOut": "Back on the surface",
   "toast.bossDown": "The dungeon guardian is defeated!",
   "toast.innRest": "You rested. You'll wake up here if anything goes wrong",
@@ -344,8 +346,6 @@
   "prologue.defaultName": "Player",
   "ending.continue": "Continue game?",
   "ending.wake": "{name} opens their eyes. It's morning outside.",
-  "ending.creditsTitle": "Somewhere",
-  "ending.credits": "World, heroes and monsters drawn in code\n\nMusic and sounds synthesized\n\nThank you for playing!",
   "ending.theEnd": "This is the end of the story",
   "ending.sandbox": "That world is still there. You can keep exploring.",
   "ending.playOn": "Keep playing",
@@ -518,5 +518,7 @@
   "toast.ashGold": "You found {n} gold in the ashes",
   "toast.ashItem": "Found in the ashes: {name}",
   "toast.ashXp": "The embers whisper a secret: +{n} XP",
-  "toast.ashLater": "The ashes are still hot, come back in {n} s"
+  "toast.ashLater": "The ashes are still hot, come back in {n} s",
+  "mob.giant_spider": "Brood Mother",
+  "mob.skeleton_lord": "Bone Lord"
 }
