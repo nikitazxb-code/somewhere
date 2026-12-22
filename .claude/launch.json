@@ -4,30 +4,13 @@
     {
       "name": "dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "dev",
-        "--",
-        "--port",
-        "5173",
-        "--strictPort",
-        "--host",
-        "127.0.0.1"
-      ],
+      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort", "--host", "127.0.0.1"],
       "port": 5173
     },
     {
       "name": "preview-dist",
       "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "vite",
-        "preview",
-        "--port",
-        "4173",
-        "--strictPort",
-        "--host",
-        "127.0.0.1"
-      ],
+      "runtimeArgs": ["vite", "preview", "--port", "4173", "--strictPort", "--host", "127.0.0.1"],
       "port": 4173
     }
   ]
