@@ -45,6 +45,7 @@ export const PALETTE = {
   rockGroundDark: 0x625f58,
   snow: 0xdfe3e0,
   snowShade: 0xb9c3c6,
+  shellPink: 0xd9a89a,
   ford: 0x6a8f9a,
   pine: 0x35503c,
   pineDark: 0x263a2c,

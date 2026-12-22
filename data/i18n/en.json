@@ -346,9 +346,8 @@
   "prologue.defaultName": "Player",
   "ending.continue": "Continue game?",
   "ending.wake": "{name} opens their eyes. It's morning outside.",
-  "ending.theEnd": "This is the end of the story",
-  "ending.sandbox": "That world is still there. You can keep exploring.",
-  "ending.playOn": "Keep playing",
+  "ending.theEnd": "The story is over",
+  "ending.sleepOn": "Keep sleeping",
   "menu.continue": "Continue",
   "menu.new": "New game",
   "menu.settings": "Settings",
@@ -520,5 +519,6 @@
   "toast.ashXp": "The embers whisper a secret: +{n} XP",
   "toast.ashLater": "The ashes are still hot, come back in {n} s",
   "mob.giant_spider": "Brood Mother",
-  "mob.skeleton_lord": "Bone Lord"
+  "mob.skeleton_lord": "Bone Lord",
+  "hint.harvest.shell": "Pick up shells"
 }

@@ -105,9 +105,20 @@ export const TileId = {
   rubble: 85,
   /** Ковровая дорожка храма. */
   rug: 86,
+  // Мелочи на поверхности
+  wildflowers: 87,
+  tallGrass: 88,
+  shells: 89,
+  snowdrift: 90,
+  /** Рёбра древнего зверя в пустоши (непроходимы). */
+  ribcage: 91,
+  /** Пирамидка из камней в горах (непроходима). */
+  cairn: 92,
+  /** Муравейник в лесу (непроходим). */
+  anthill: 93,
 } as const;
 export type TileIdValue = (typeof TileId)[keyof typeof TileId];
-export const TILE_COUNT = 87;
+export const TILE_COUNT = 94;
 
 /** Тайлы, через которые нельзя пройти. */
 export const BLOCKING_TILES: readonly number[] = [
@@ -164,6 +175,9 @@ export const BLOCKING_TILES: readonly number[] = [
   TileId.mineEntrance,
   TileId.cactus,
   TileId.wallTorch,
+  TileId.ribcage,
+  TileId.cairn,
+  TileId.anthill,
 ];
 
 const BLOCKING_SET = new Uint8Array(256);
@@ -259,6 +273,13 @@ export const MINIMAP_COLOR: Record<number, PaletteKey> = {
   [TileId.puddle]: 'waterDeep',
   [TileId.rubble]: 'dungeonWall',
   [TileId.rug]: 'roofDark',
+  [TileId.wildflowers]: 'flowerYellow',
+  [TileId.tallGrass]: 'grassDark',
+  [TileId.shells]: 'sand',
+  [TileId.snowdrift]: 'snow',
+  [TileId.ribcage]: 'bone',
+  [TileId.cairn]: 'stone',
+  [TileId.anthill]: 'dirt',
 };
 
 function speckle(p: PixelCanvas, rng: Rng, base: PaletteKey, specks: PaletteKey[], count: number): void {
@@ -612,6 +633,67 @@ export function drawTile(id: number, variant = 0): PixelCanvas {
         p.rect(7, y, 2, 4, 'goldDark');
         p.rect(6, y + 1, 4, 2, 'goldDark');
       }
+      break;
+    case TileId.wildflowers: {
+      const colors = ['flowerYellow', 'flowerRed', 'flowerBlue', 'white'] as const;
+      for (let i = 0; i < 7; i++) {
+        const x = rng.int(2, 13);
+        const y = rng.int(4, 13);
+        p.set(x, y + 1, 'leafDark');
+        p.set(x, y, colors[rng.int(0, colors.length - 1)] ?? 'flowerYellow');
+      }
+      break;
+    }
+    case TileId.tallGrass:
+      for (let i = 0; i < 9; i++) {
+        const x = 1 + rng.int(0, 13);
+        const h = rng.int(3, 7);
+        p.rect(x, 14 - h, 1, h, i % 3 ? 'grassDark' : 'grassLight');
+        if (rng.next() < 0.4) p.set(x + 1, 14 - h, 'grassDark');
+      }
+      break;
+    case TileId.shells:
+      // Гребешок, улитка и обломок
+      p.ellipse(5, 9, 3, 2.5, 'shellPink');
+      p.line(5, 7, 5, 11, 'white');
+      p.line(3, 8, 4, 11, 'white');
+      p.line(7, 8, 6, 11, 'white');
+      p.circle(11.5, 5.5, 2, 'white');
+      p.set(11, 5, 'sandDark');
+      p.set(12, 6, 'shellPink');
+      p.rect(9, 12, 3, 2, 'shellPink');
+      p.set(9, 12, 'white');
+      p.outline('sandDark');
+      break;
+    case TileId.snowdrift:
+      p.ellipse(8, 11, 7, 3, 'snowShade');
+      p.ellipse(7, 10, 6, 2.5, 'snow');
+      p.rect(4, 9, 4, 1, 'white');
+      break;
+    case TileId.ribcage:
+      p.rect(2, 12, 12, 1, 'boneDark');
+      for (let x = 3; x <= 12; x += 3) {
+        p.line(x, 12, x + 1, 4, 'bone');
+        p.set(x + 2, 3, 'bone');
+      }
+      p.circle(14, 10, 1.5, 'bone');
+      p.outline();
+      break;
+    case TileId.cairn:
+      p.ellipse(8, 13, 5, 2, 'stoneDark');
+      p.ellipse(8, 12, 5, 2, 'stone');
+      p.ellipse(8, 9, 4, 1.8, 'stoneLight');
+      p.ellipse(8, 6.5, 3, 1.5, 'stone');
+      p.ellipse(8, 4, 2, 1.2, 'stoneLight');
+      p.outline();
+      break;
+    case TileId.anthill:
+      p.ellipse(8, 11, 6, 4, 'dirt');
+      p.ellipse(8, 9, 4, 3, 'dirtDark');
+      p.ellipse(7.5, 8.5, 2.5, 2, 'dirt');
+      p.set(8, 7, 'outline');
+      for (let i = 0; i < 4; i++) p.set(rng.int(2, 13), rng.int(10, 14), 'outline');
+      p.outline();
       break;
     case TileId.crate:
       p.rect(2, 3, 12, 12, 'wood');

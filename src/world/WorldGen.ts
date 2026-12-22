@@ -207,6 +207,8 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.006, TileId.herbPlant],
         [0.002, TileId.stump],
         [0.0003, TileId.statue],
+        [0.02, TileId.wildflowers],
+        [0.025, TileId.tallGrass],
       ]);
     case Biome.forest:
       return pick([
@@ -218,6 +220,8 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.006, TileId.fallenLog],
         [0.006, TileId.mushrooms],
         [0.004, TileId.herbPlant],
+        [0.012, TileId.wildflowers],
+        [0.002, TileId.anthill],
       ]);
     case Biome.denseForest:
       return pick([
@@ -228,6 +232,7 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.008, TileId.fallenLog],
         [0.006, TileId.stump],
         [0.003, TileId.web],
+        [0.002, TileId.anthill],
       ]);
     case Biome.swamp:
       return pick([
@@ -237,6 +242,7 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.01, TileId.mushrooms],
         [0.008, TileId.herbPlant],
         [0.002, TileId.bones],
+        [0.06, TileId.tallGrass],
       ]);
     case Biome.hills:
       return pick([
@@ -248,6 +254,9 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.004, TileId.berryBush],
         [0.003, TileId.stump],
         [0.0004, TileId.statue],
+        [0.015, TileId.tallGrass],
+        [0.01, TileId.wildflowers],
+        [0.002, TileId.cairn],
       ]);
     case Biome.mountains:
       return pick([
@@ -256,6 +265,7 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.03, TileId.rock],
         [0.01, TileId.oreVein],
         [0.002, TileId.crystal],
+        [0.004, TileId.cairn],
       ]);
     case Biome.snow:
       return pick([
@@ -263,6 +273,8 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.04, TileId.boulder],
         [0.02, TileId.iceRock],
         [0.002, TileId.crystal],
+        [0.04, TileId.snowdrift],
+        [0.001, TileId.cairn],
       ]);
     case Biome.wasteland:
       return pick([
@@ -272,6 +284,7 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.015, TileId.cactus],
         [0.006, TileId.bones],
         [0.002, TileId.oreVein],
+        [0.0015, TileId.ribcage],
       ]);
     case Biome.beach:
       // Выброшенные бревна и камни
@@ -279,6 +292,7 @@ function objectFor(t: TerrainSample, r: number, ground: number): number {
         [0.003, TileId.fallenLog],
         [0.003, TileId.rock],
         [0.002, TileId.bones],
+        [0.012, TileId.shells],
       ]);
     default:
       return NO_OBJECT;

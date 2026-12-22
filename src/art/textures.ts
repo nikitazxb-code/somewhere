@@ -5,6 +5,7 @@ import {
   drawArrow,
   drawCampfire,
   drawChest,
+  CRITTER_FRAMES,
   drawCritter,
   drawDig,
   drawFrost,
@@ -131,7 +132,11 @@ export function generateTextures(scene: Phaser.Scene): void {
   addStrip(scene, TEX.spit, [drawSpit()]);
   addStrip(scene, TEX.frost, [drawFrost()]);
   addStrip(scene, TEX.dig, [drawDig(false), drawDig(true)]);
-  addStrip(scene, TEX.critter, [0, 1, 2].map(drawCritter));
+  addStrip(
+    scene,
+    TEX.critter,
+    Array.from({ length: CRITTER_FRAMES }, (_, i) => drawCritter(i)),
+  );
   addStrip(scene, TEX.campfire, [0, 1, 2].map(drawCampfire));
   addStrip(scene, TEX.puff, [0, 1, 2, 3].map(drawPuff));
 

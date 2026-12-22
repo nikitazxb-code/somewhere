@@ -346,9 +346,8 @@
   "prologue.defaultName": "Игрок",
   "ending.continue": "Продолжить игру?",
   "ending.wake": "{name} открывает глаза. За окном утро.",
-  "ending.theEnd": "Это конец истории",
-  "ending.sandbox": "Тот мир никуда не делся. Можно гулять дальше.",
-  "ending.playOn": "Играть дальше",
+  "ending.theEnd": "История закончилась",
+  "ending.sleepOn": "Продолжить спать",
   "menu.continue": "Продолжить",
   "menu.new": "Новая игра",
   "menu.settings": "Настройки",
@@ -520,5 +519,6 @@
   "toast.ashXp": "Угли нашептали тайну: +{n} опыта",
   "toast.ashLater": "Зола ещё не остыла, загляни через {n} с",
   "mob.giant_spider": "Паучиха-матка",
-  "mob.skeleton_lord": "Костяной лорд"
+  "mob.skeleton_lord": "Костяной лорд",
+  "hint.harvest.shell": "Собрать ракушки"
 }

@@ -1380,6 +1380,21 @@
           "count": [1, 1]
         }
       ]
+    },
+    "harvest_shell": {
+      "gold": [0, 0],
+      "drops": [
+        {
+          "item": "shell",
+          "chance": 1,
+          "count": [1, 2]
+        },
+        {
+          "item": "pearl",
+          "chance": 0.06,
+          "count": [1, 1]
+        }
+      ]
     }
   }
 }

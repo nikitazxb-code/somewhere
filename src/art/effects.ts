@@ -89,9 +89,46 @@ export function drawFrost(): PixelCanvas {
   return p;
 }
 
-/** Живность 7×6: бабочка (0 — крылья раскрыты, 1 — сложены; белая, красится оттенком) и светлячок (2). */
+/** Число кадров живности. */
+export const CRITTER_FRAMES = 8;
+
+/**
+ * Живность 7×6: бабочка (0 — крылья раскрыты, 1 — сложены; белая, красится оттенком), светлячок (2),
+ * круги на воде (3 — малый, 4 — большой), лист (5; белый, красится), птица (6 — крылья вверх, 7 — вниз).
+ */
 export function drawCritter(frame: number): PixelCanvas {
   const p = new PixelCanvas(7, 6);
+  if (frame === 3) {
+    p.rect(2, 2, 3, 1, 'waterLight');
+    p.rect(2, 4, 3, 1, 'waterLight');
+    p.set(1, 3, 'waterLight');
+    p.set(5, 3, 'waterLight');
+    return p;
+  }
+  if (frame === 4) {
+    p.rect(1, 1, 5, 1, 'waterLight');
+    p.rect(1, 5, 5, 1, 'waterLight');
+    p.rect(0, 2, 1, 3, 'waterLight');
+    p.rect(6, 2, 1, 3, 'waterLight');
+    return p;
+  }
+  if (frame === 5) {
+    p.rect(2, 2, 3, 2, 'white');
+    p.set(1, 3, 'white');
+    p.set(5, 2, 'white');
+    return p;
+  }
+  if (frame === 6 || frame === 7) {
+    const up = frame === 6;
+    p.rect(3, 3, 1, 2, 'outline');
+    p.rect(1, up ? 1 : 4, 2, 1, 'outline');
+    p.rect(4, up ? 1 : 4, 2, 1, 'outline');
+    p.set(0, up ? 0 : 5, 'outline');
+    p.set(6, up ? 0 : 5, 'outline');
+    p.set(2, 3, 'outline');
+    p.set(4, 3, 'outline');
+    return p;
+  }
   if (frame === 2) {
     p.rect(2, 2, 3, 2, 'fireLight');
     p.set(3, 1, 'fireLight');

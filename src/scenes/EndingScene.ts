@@ -12,7 +12,7 @@ const WAKE_MS = 4200;
 
 type Phase = 'wake' | 'end';
 
-/** Финал: герой просыпается за компьютером, затем «Это конец истории». */
+/** Финал: герой просыпается за компьютером, затем чёрный экран и одна кнопка «Продолжить спать». */
 export class EndingScene extends Phaser.Scene {
   private ctx!: GameContext;
   private gfx!: Phaser.GameObjects.Graphics;
@@ -74,9 +74,9 @@ export class EndingScene extends Phaser.Scene {
     fit(this.small, 15);
     fit(this.btnText, 18);
     this.btn = {
-      x: Math.round(w / 2 - 120 * u),
-      y: Math.round(h * 0.68),
-      w: Math.round(240 * u),
+      x: Math.round(w / 2 - 130 * u),
+      y: Math.round(h / 2 - 28 * u),
+      w: Math.round(260 * u),
       h: Math.round(56 * u),
     };
     this.btnText.setPosition(this.btn.x + this.btn.w / 2, this.btn.y + this.btn.h / 2);
@@ -150,12 +150,13 @@ export class EndingScene extends Phaser.Scene {
       return;
     }
     g.clear();
-    g.fillStyle(PALETTE.room, 1).fillRect(0, 0, w, h);
-    this.big.setText(t('ending.theEnd')).setPosition(w / 2, h * 0.36);
-    this.small.setText(t('ending.sandbox')).setPosition(w / 2, h * 0.36 + this.big.height);
+    g.fillStyle(PALETTE.black, 1).fillRect(0, 0, w, h);
+    // Площадки требуют сообщить, что история закончилась: одна тихая строка над кнопкой
+    this.big.setText('');
+    this.small.setText(t('ending.theEnd')).setPosition(w / 2, this.btn.y - this.small.height - 24 * u);
     const b = this.btn;
     g.fillStyle(this.held ? PALETTE.uiPanelLight : PALETTE.uiPanel, 1).fillRect(b.x, b.y, b.w, b.h);
     g.lineStyle(Math.max(2, Math.round(2 * u)), PALETTE.uiAccent, 1).strokeRect(b.x, b.y, b.w, b.h);
-    this.btnText.setText(t('ending.playOn')).setVisible(true);
+    this.btnText.setText(t('ending.sleepOn')).setVisible(true);
   }
 }

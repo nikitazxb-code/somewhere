@@ -19,6 +19,7 @@ export const HARVEST: Readonly<Record<number, HarvestDef>> = {
   [TileId.mushrooms]: { table: 'harvest_mushroom', hint: 'hint.harvest.mushroom', left: -1 },
   [TileId.oreVein]: { table: 'harvest_ore', hint: 'hint.harvest.ore', left: TileId.rock },
   [TileId.crystal]: { table: 'harvest_crystal', hint: 'hint.harvest.crystal', left: TileId.rock },
+  [TileId.shells]: { table: 'harvest_shell', hint: 'hint.harvest.shell', left: -1 },
 };
 
 /** Через сколько игровых секунд место отрастает. */
